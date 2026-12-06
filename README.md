@@ -2,10 +2,10 @@
   <img src="build/icon.png" width="112" alt="ShowSlate Live Compositor icon">
 </p>
 
-<h1 align="center">ShowSlate</h1>
+<h1 align="center">ShowSlate: free live event compositor and show control for Mac</h1>
 
 <p align="center">
-  Mac-first live event compositor and show control for layered scenes, Preview/Program switching, recording and multiple local displays.
+  <strong>Open-source live event software for conferences and AV crews: layered scenes, Preview/Program switching, lower thirds, timers, a rundown, Program recording, projector mapping and multiple outputs to LED walls, projectors and confidence monitors.</strong>
 </p>
 
 <p align="center">
