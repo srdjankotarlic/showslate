@@ -2,6 +2,21 @@
 
 All notable changes to ShowSlate are documented here.
 
+## Unreleased
+
+Operator QA pass (full show run-through as a video engineer / director).
+
+- Timer START/PAUSE, RESET, ±time, duration and mode changes now apply to the Program timer only. Previously a mouse START, a Stream Deck/HTTP/OSC timer command or a presenter message pushed every unfinished Preview scene edit to air, while the Space key started the timer in Preview only and left the Program, Confidence and Timer screens stopped.
+- Presenter messages, lower thirds, text and output display options go live without taking Preview scene edits with them.
+- GO NEXT without linked content advances the rundown, timer and lower third only; unfinished Preview edits stay in Preview until TAKE.
+- Presenter messages are hidden on Audience routes while no timer is on screen, so "WRAP UP" never appears over slides, video or a logo. The Program monitor shows such a message dimmed as presenter-only.
+- Deleting a rundown row above the LIVE cue no longer moves LIVE to the wrong cue (which made the next GO skip an item). The LIVE cue's delete and skip buttons are disabled on air, and the live lock also protects deletion.
+- Skips, deletions, reorders, edits and imports reach Program immediately, so Confidence and Door Agenda never show a removed or skipped cue as NEXT.
+- Only one ShowSlate instance runs per profile. A second launch focuses the existing operator window instead of opening a second controller on the same show file, ports and outputs.
+- A crashed output renderer reloads automatically with the current Program state (bounded to three attempts per minute) and the operator sees a notice.
+- Legacy ProTimer data migration runs once. It no longer re-copies deleted media/backups on every launch or merges legacy LevelDB files into an existing Local Storage database.
+- The controller no longer logs "Render frame was disposed" every three seconds while its renderer reloads or after a crash.
+
 ## 0.12.0-beta.8 — 2026-11-21
 
 - Reject malformed or zero rundown durations before creating or updating a cue.

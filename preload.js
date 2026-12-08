@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('pt', {
   identifyDisplays: () => ipcRenderer.invoke('identify-displays'),
   onDisplays: (cb) => ipcRenderer.on('displays', (e, list) => cb(list)),
   onOutputState: (cb) => ipcRenderer.on('output-state', (e, open) => cb(open)),
+  onOutputRendererGone: (cb) => ipcRenderer.on('output-renderer-gone', (e, info) => cb(info)),
   onOutputConfigState: (cb) => ipcRenderer.on('output-config-state', (e, state) => cb(state)),
   onNetworkInfo: (cb) => ipcRenderer.on('network-info', (e, info) => cb(info)),
   onRemoteCmd: (cb) => ipcRenderer.on('remote-cmd', (e, cmd) => cb(cmd)),

@@ -33,8 +33,29 @@ try {
   assert.strictEqual(second.migrated, false);
   assert.strictEqual(second.copiedFiles, 0);
   console.log('SHOWSLATE_USER_DATA_MIGRATION_IDEMPOTENT_OK=true');
+
+  // An operator deletes migrated media and Chromium compacts its LevelDB files away.
+  // A later launch must not resurrect either of them from the legacy folder.
+  fs.rmSync(path.join(current, 'media', 'logo.png'));
+  fs.rmSync(path.join(current, 'Local Storage', 'leveldb', '000001.log'));
+  fs.writeFileSync(path.join(current, 'Local Storage', 'leveldb', '000009.log'), 'live-store');
+  const third = migrateLegacyUserData({ appDataDir: appData, currentUserDataDir: current });
+  assert.strictEqual(third.migrated, false);
+  assert(!fs.existsSync(path.join(current, 'media', 'logo.png')));
+  assert(!fs.existsSync(path.join(current, 'Local Storage', 'leveldb', '000001.log')));
+  console.log('SHOWSLATE_USER_DATA_MIGRATION_RUNS_ONCE_OK=true');
+
+  // A profile that already owns a Local Storage database never receives merged legacy files.
+  const fresh = path.join(appData, 'ShowSlate-fresh');
+  fs.mkdirSync(path.join(fresh, 'Local Storage', 'leveldb'), { recursive: true });
+  fs.writeFileSync(path.join(fresh, 'Local Storage', 'leveldb', '000002.log'), 'existing-store');
+  const merged = migrateLegacyUserData({ appDataDir: appData, currentUserDataDir: fresh });
+  assert.strictEqual(merged.migrated, true);
+  assert(!fs.existsSync(path.join(fresh, 'Local Storage', 'leveldb', '000001.log')));
+  assert.strictEqual(fs.readFileSync(path.join(fresh, 'media', 'logo.png'), 'utf8'), 'legacy-media');
+  console.log('SHOWSLATE_USER_DATA_MIGRATION_NO_LEVELDB_MERGE_OK=true');
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }
 
-console.log('SHOWSLATE_BRAND_MIGRATION_TESTS_OK count=2');
+console.log('SHOWSLATE_BRAND_MIGRATION_TESTS_OK count=4');

@@ -162,6 +162,20 @@ app.whenReady().then(async () => {
   await new Promise(resolve => setTimeout(resolve, 100));
   const rapid = await win.webContents.executeJavaScript(`({connected:__rapidRetired.isConnected,retiredOpacity:__rapidRetired.style.opacity,currentOpacity:document.getElementById('sceneRoot').lastElementChild.style.opacity})`);
   check('OUTPUT_RAPID_TAKE_CANNOT_REVIVE_RETIRED_FRAME_OK', rapid.connected && rapid.retiredOpacity==='0' && rapid.currentOpacity==='1', rapid);
+  await win.webContents.executeJavaScript(`(() => {
+    __state.sceneFadeMs=0;__state.message={text:'WRAP UP',flash:false};
+    __state.scenes[0].layers=[{id:'slide',type:'color',color:'#123'}];
+    applyState(__state);
+  })()`);
+  await new Promise(resolve => setTimeout(resolve, 150));
+  const slideMessage = await win.webContents.executeJavaScript(`getComputedStyle(document.getElementById('msg')).display`);
+  await win.webContents.executeJavaScript(`(() => {
+    __state.scenes[0].layers=[{id:'slide',type:'color',color:'#123'},{id:'clock',type:'timer'}];
+    applyState(__state);
+  })()`);
+  await new Promise(resolve => setTimeout(resolve, 150));
+  const timerMessage = await win.webContents.executeJavaScript(`getComputedStyle(document.getElementById('msg')).display`);
+  check('OUTPUT_AUDIENCE_HIDES_PRESENTER_MESSAGE_OVER_CONTENT_OK', slideMessage === 'none' && timerMessage === 'block', { slideMessage, timerMessage });
   check('OUTPUT_LIFECYCLE_TEST_WINDOW_HIDDEN_OK', !win.isVisible());
   await win.webContents.executeJavaScript('liveInputConsumer.dispose()');
   assert.equal(failures.length, 0, failures.join('\n'));

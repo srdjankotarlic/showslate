@@ -4726,7 +4726,7 @@ const api = window.pt || {
   showPackageExport:async()=>({ok:false,error:'preview'}), showPackageImport:async()=>({ok:false,error:'preview'}),
   showFolderImport:async()=>({ok:false,error:'preview'}),
   showPreflightInspect:async()=>({ok:false,overall:'blocking',checks:[],counts:{ok:0,warning:0,blocking:1}}),
-  getNetworkInfo:async()=>({}), onDisplays(){}, onOutputState(){}, onOutputConfigState(){}, onNetworkInfo(){},
+  getNetworkInfo:async()=>({}), onDisplays(){}, onOutputState(){}, onOutputRendererGone(){}, onOutputConfigState(){}, onNetworkInfo(){},
   onRemoteCmd(){}, sendToDisplay(){}, identifyDisplays:async()=>0,
   qr:async()=>null, shareStart:async()=>({error:'preview'}), shareStop:async()=>true,
   shareInfo:async()=>({}), onShareInfo(){}, buildInfo:async()=>({}),
@@ -4821,7 +4821,7 @@ const I18N = {
     cueLtTemplate:'Template', cueLtUseActive:'Aktivni template', cueLtMissingTemplate:'Nedostupan template', cueLtDelay:'Kašnjenje (ms)', cueLtDuration:'Trajanje (ms)', cueLtAuto:'Auto TAKE na GO', cueLtHideBefore:'Skloni pre sledećeg GO', cueLtNoRepeat:'Ne ponavljaj istog govornika/template',
     recoveryEyebrow:'OPORAVAK SHOW-A', recoveryTitle:'Pronađen je show posle neočekivanog prekida', recoveryBody:'Izaberi bezbednu verziju za nastavak. Tajmer će biti pauziran, a izlazi, poruka i potpis neće biti automatski pušteni.',
     recoveryRecover:'Oporavi autosave', recoveryLastSaved:'Otvori poslednje sačuvano', recoveryDiscard:'Odbaci', recoverySafeSummary:'Biće vraćeni rundown, vremena, izgled i sadržaj. Sve live akcije ostaju isključene.',
-    saveStatusSaved:'Sačuvano', saveStatusSaving:'Čuvam…', saveStatusError:'Greška čuvanja', recoveryApplied:'Show je oporavljen bez live emitovanja.', lastShowOpened:'Otvoren je poslednji sačuvani show.',
+    saveStatusSaved:'Sačuvano', saveStatusSaving:'Čuvam…', saveStatusError:'Greška čuvanja', recoveryApplied:'Show je oporavljen bez live emitovanja.', messagePresenterOnly:'Poruka ide samo na Confidence/Timer izlaze dok tajmer nije na Program ekranu.', outputRendererReloaded:'Izlaz {route} se srušio i automatski je ponovo učitan sa trenutnim Program stanjem.', outputRendererFailed:'Izlaz {route} se više puta srušio. Proveri izvor i ponovo pokreni izlaz.', lastShowOpened:'Otvoren je poslednji sačuvani show.',
     showMenu:'Show', showMenuEyebrow:'AKTUELNI SHOW', showNotSavedAsFile:'Nije sačuvan kao fajl', showSave:'Sačuvaj show', showSaveAs:'Sačuvaj show kao…', showOpen:'Otvori show…', showOpenConfirm:'Otvaranje show-a menja trenutni radni prostor. Nastaviti?', showSaveFailed:'Show nije sačuvan:', showOpenFailed:'Show nije otvoren:',
     showExport:'Izvezi prenosivi show…', showImport:'Uvezi prenosivi show…', showImportConfirm:'Uvoz show-a menja trenutni radni prostor. Nastaviti?', showExportDone:'Show paket je izvezen.', showImportDone:'Show paket je bezbedno uvezen. Tajmer i izlazi su ostali isključeni.', showPackageFailed:'Show paket nije uspeo:',
     newShow:'Novi show…', importShowFolder:'Uvezi show folder…', preflight:'Preflight', wizardEyebrow:'CONFERENCE DESK', wizardTitle:'Postavi konferencijsku salu',
@@ -4934,7 +4934,7 @@ const I18N = {
     cueLtTemplate:'Template', cueLtUseActive:'Active template', cueLtMissingTemplate:'Unavailable template', cueLtDelay:'Delay (ms)', cueLtDuration:'Duration (ms)', cueLtAuto:'Auto TAKE on GO', cueLtHideBefore:'Hide before next GO', cueLtNoRepeat:'Skip repeated speaker/template',
     recoveryEyebrow:'SHOW RECOVERY', recoveryTitle:'A show was found after an unexpected shutdown', recoveryBody:'Choose the safe version to continue. The timer will be paused, and outputs, messages and lower thirds will not go live automatically.',
     recoveryRecover:'Recover autosave', recoveryLastSaved:'Open last saved', recoveryDiscard:'Discard', recoverySafeSummary:'Rundown, timings, design and content will be restored. Every live action stays off.',
-    saveStatusSaved:'Saved', saveStatusSaving:'Saving…', saveStatusError:'Save failed', recoveryApplied:'Show recovered without sending anything live.', lastShowOpened:'Last saved show opened.',
+    saveStatusSaved:'Saved', saveStatusSaving:'Saving…', saveStatusError:'Save failed', recoveryApplied:'Show recovered without sending anything live.', messagePresenterOnly:'Message goes to Confidence/Timer outputs only while no timer is on the Program screen.', outputRendererReloaded:'Output {route} crashed and was reloaded with the current Program state.', outputRendererFailed:'Output {route} crashed repeatedly. Check its sources and restart the output.', lastShowOpened:'Last saved show opened.',
     showMenu:'Show', showMenuEyebrow:'CURRENT SHOW', showNotSavedAsFile:'Not saved as a file', showSave:'Save Show', showSaveAs:'Save Show As…', showOpen:'Open Show…', showOpenConfirm:'Opening a show replaces the current workspace. Continue?', showSaveFailed:'Show was not saved:', showOpenFailed:'Show was not opened:',
     showExport:'Export Portable Show…', showImport:'Import Portable Show…', showImportConfirm:'Importing a show replaces the current workspace. Continue?', showExportDone:'Show package exported.', showImportDone:'Show package imported safely. Timer and outputs remain off.', showPackageFailed:'Show package failed:',
     newShow:'New Show…', importShowFolder:'Import Show Folder…', preflight:'Preflight', wizardEyebrow:'CONFERENCE DESK', wizardTitle:'Set up a conference room',
@@ -5223,11 +5223,33 @@ function prepareVideoSceneForTake(next,now=Date.now()){
   });
   return next;
 }
+// Live operator actions that must reach Program immediately but must never carry
+// unfinished Preview scene/layer edits with them (timer, presenter message, lower third…).
+const PROGRAM_TIMER_KEYS=['mode','running','durationMs','remMs','endAt','elapsedMs','startAt'];
+const PROGRAM_MESSAGE_KEYS=['message'];
+const PROGRAM_LOWER_THIRD_KEYS=['lowerThird','lowerThirdAutoCue'];
+const PROGRAM_TEXT_KEYS=['text','textOnly'];
+const PROGRAM_DISPLAY_KEYS=['gridOn','gridSize','gridCell','fitWindow','transparent'];
+// Rundown structure is shared, not a Preview look: presenter Confidence and Door Agenda
+// routes must see skips, deletions, reorders and edits immediately.
+const PROGRAM_RUNDOWN_KEYS=['cues','currentCue'];
+const PROGRAM_GO_KEYS=[...PROGRAM_TIMER_KEYS,...PROGRAM_LOWER_THIRD_KEYS,'cues','currentCue','goTransaction'];
+function programPatch(keys){
+  const snapshot=outputSnapshot(S);
+  const next=cloneState(ensureProgramState());
+  keys.forEach(key=>{
+    if(Object.prototype.hasOwnProperty.call(snapshot,key)) next[key]=snapshot[key];
+    else delete next[key];
+  });
+  return next;
+}
 function send(forceProgram=false,options={}){
   S.cues=cues;
   S.currentCue=currentCue;
   S.lang=lang;
-  if(S.studioDirect || forceProgram){
+  if(Array.isArray(options.only)&&!S.studioDirect){
+    if(forceProgram) pushProgramState(programPatch(options.only));
+  }else if(S.studioDirect || forceProgram){
     const next=outputSnapshot(S);
     if(options.transition==='cut')next.sceneFadeMs=0;
     if(contentItems.length&&programState&&!options.takeContent) next.activeSceneId=programState.activeSceneId;
@@ -5427,19 +5449,20 @@ function startPause(forceProgram=false){
     S.running=true;
     if(currentCue>=0) logStart(currentCue);
   }
-  send(forceProgram); updateButtons();
+  // START/PAUSE is always a live action (keyboard, button, remote): only timer fields go to Program.
+  send(true,{only:PROGRAM_TIMER_KEYS}); updateButtons();
 }
-function reset(forceProgram=false){ if(lockBlocked()) return; logClose(); S.running=false; S.remMs=S.durationMs; S.elapsedMs=0; zeroFired=false; send(forceProgram); updateButtons(); }
-function setDuration(ms,forceProgram=false){ S.mode='countdown'; S.durationMs=ms; S.remMs=ms; S.running=false; zeroFired=false; setModeTabs(); send(forceProgram); updateButtons(); }
+function reset(forceProgram=false){ if(lockBlocked()) return; logClose(); S.running=false; S.remMs=S.durationMs; S.elapsedMs=0; zeroFired=false; send(true,{only:PROGRAM_TIMER_KEYS}); updateButtons(); }
+function setDuration(ms,forceProgram=false){ S.mode='countdown'; S.durationMs=ms; S.remMs=ms; S.running=false; zeroFired=false; setModeTabs(); send(true,{only:PROGRAM_TIMER_KEYS}); updateButtons(); }
 function adjust(sec,forceProgram=false){
   if(S.mode!=='countdown') return;
   const d=sec*1000;
   if(S.running) S.endAt+=d; else S.remMs=Math.max(0,S.remMs+d);
   S.durationMs=Math.max(1000,S.durationMs+d);
   if((S.running?S.endAt-Date.now():S.remMs)>0) zeroFired=false;
-  send(forceProgram);
+  send(true,{only:PROGRAM_TIMER_KEYS});
 }
-function setMode(m,forceProgram=false){ if(!['countdown','countup','clock'].includes(m)) return; S.mode=m; S.running=false; S.remMs=S.durationMs; S.elapsedMs=0; zeroFired=false; setModeTabs(); send(forceProgram); updateButtons(); }
+function setMode(m,forceProgram=false){ if(!['countdown','countup','clock'].includes(m)) return; S.mode=m; S.running=false; S.remMs=S.durationMs; S.elapsedMs=0; zeroFired=false; setModeTabs(); send(true,{only:PROGRAM_TIMER_KEYS}); updateButtons(); }
 function setModeTabs(){ document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.mode===S.mode)); }
 
 // ---------- ZVUK ----------
@@ -5749,7 +5772,12 @@ function renderStage(prefix, st, now){
   }
 
   if(st.message && st.message.text){
-    msgEl.style.display='block'; msgEl.textContent=st.message.text; msgEl.style.color=r.fg; msgEl.className='pv-msg'+(st.message.flash?' flash':'');
+    // Mirrors the Audience route: without a timer on screen the message reaches presenter
+    // (Confidence/Timer) routes only, so the monitor shows it dimmed as presenter-only.
+    const presenterOnly=!previewTimerLayer;
+    msgEl.style.display='block'; msgEl.textContent=st.message.text; msgEl.style.color=r.fg; msgEl.className='pv-msg'+(st.message.flash?' flash':'')+(presenterOnly?' presenter-only':'');
+    msgEl.style.opacity=presenterOnly?'.4':'';
+    msgEl.title=presenterOnly?t('messagePresenterOnly'):'';
   } else msgEl.style.display='none';
 
   renderStageLowerThird(prefix, monitorLowerThirdState(prefix,st));
@@ -5990,18 +6018,25 @@ function renderCues(){
     const cueUp=row.querySelector('.up'),cueDown=row.querySelector('.dn'),cueSkip=row.querySelector('.skip'),cueDelete=row.querySelector('.del');
     [[cueUp,'cueMoveUp'],[cueDown,'cueMoveDown'],[cueDelete,'cueDelete']].forEach(([button,key])=>{button.title=t(key);button.setAttribute('aria-label',t(key));});
     const skipKey=c.status==='skipped'?'cueRestore':'cueSkip';cueSkip.title=t(skipKey);cueSkip.setAttribute('aria-label',t(skipKey));
+    if(i===currentCue){ cueDelete.disabled=true; cueSkip.disabled=true; }
     cueUp.addEventListener('click',()=>moveCue(i,-1));
     cueDown.addEventListener('click',()=>moveCue(i,1));
     cueSkip.addEventListener('click',()=>{
       if(lockBlocked()) return;
       if(i===currentCue) return;   // LIVE red se ne preskače dugmetom
       c.status = c.status==='skipped' ? 'pending' : 'skipped';
-      saveCues(); send(); renderCues();
+      saveCues(); send(true,{only:PROGRAM_RUNDOWN_KEYS}); renderCues(); updateGoLabel();
     });
-    cueDelete.addEventListener('click',()=>{ if(i===currentCue && lockBlocked()) return; cues.splice(i,1);
-      if(currentCue>=cues.length) currentCue=cues.length-1;
+    cueDelete.addEventListener('click',()=>{
+      if(lockBlocked()) return;
+      // The LIVE cue owns the running timer and report timing; it cannot be deleted on air
+      // (same rule as SKIP). GO to the next cue first.
+      if(i===currentCue) return;
+      cues.splice(i,1);
+      // Keep LIVE and SELECTED on the same cues: removing a row above them shifts their index.
+      if(i<currentCue) currentCue--;
       if(selectedCue===i) selectedCue=-1; else if(selectedCue>i) selectedCue--;
-      saveCues(); send(); renderCues(); updateGoLabel(); });
+      saveCues(); send(true,{only:PROGRAM_RUNDOWN_KEYS}); renderCues(); updateGoLabel(); updateLiveInfo(); });
     el.appendChild(row);
   });
   updateCueEditorMode();
@@ -6128,7 +6163,10 @@ function goLiveWithCue(i, opts={}){
   }
   if(autostart) logStart(i);
   saveCues();
-  send(true,{takeContent:contentPlan.enabled}); // cue, timer, content and lower third share one Program revision
+  // cue, timer, content and lower third share one Program revision. Without linked content
+  // GO advances the rundown only; unfinished Preview scene edits stay in Preview until TAKE.
+  if(contentPlan.enabled) send(true,{takeContent:true});
+  else send(true,{only:PROGRAM_GO_KEYS});
   if(autoPlan.enabled&&autoPlan.delayMs>0) scheduleCueLowerThirdAuto(autoPlan);
   updateButtons(); renderCues(); renderContentItems(); updateGoLabel(); updateLiveInfo();
 }
@@ -6145,7 +6183,7 @@ function reorderCueById(dragId,targetId,after=false){
   cues.splice(Math.max(0,destination+(after?1:0)),0,moved);
   currentCue=liveId?cues.findIndex(cue=>String(cue.id)===liveId):-1;
   selectedCue=selectedId?cues.findIndex(cue=>String(cue.id)===selectedId):-1;
-  saveCues(); send(); renderCues(); updateGoLabel(); updateLiveInfo();
+  saveCues(); send(true,{only:PROGRAM_RUNDOWN_KEYS}); renderCues(); updateGoLabel(); updateLiveInfo();
   return true;
 }
 function moveCue(i,dir){
@@ -9376,11 +9414,11 @@ function executeRemoteCommand(command){
       break;
     case 'messageSend':
       S.message={text:String(command.value||''),flash:false};
-      $('msgInput').value=S.message.text; if($('msgInputC')) $('msgInputC').value=S.message.text; send(true);
+      $('msgInput').value=S.message.text; if($('msgInputC')) $('msgInputC').value=S.message.text; send(true,{only:PROGRAM_MESSAGE_KEYS});
       break;
     case 'messageClear':
       S.message={text:'',flash:false};
-      $('msgInput').value=''; if($('msgInputC')) $('msgInputC').value=''; send(true);
+      $('msgInput').value=''; if($('msgInputC')) $('msgInputC').value=''; send(true,{only:PROGRAM_MESSAGE_KEYS});
       break;
     case 'ltTake': applied=takeLowerThirdFromControl(); break;
     case 'ltHide': hideLowerThird(); break;
@@ -9388,13 +9426,13 @@ function executeRemoteCommand(command){
     case 'ltSelectTemplate': applied=selectLowerThirdTemplateFromControl(command.value); break;
     case 'ltAuto':
       if(typeof command.value!=='boolean'){ applied=false; break; }
-      S.lowerThirdAutoCue=command.value; $('chkLtAutoCue').checked=command.value; send(true);
+      S.lowerThirdAutoCue=command.value; $('chkLtAutoCue').checked=command.value; send(true,{only:PROGRAM_LOWER_THIRD_KEYS});
       break;
     case 'contentTake': applied=takeSelectedContent(command.value==='cut'?'cut':'transition'); break;
     case 'contentClear': clearLiveContent(); break;
-    case 'text': S.text=String(command.value||''); $('textInput').value=S.text; send(true); break;
-    case 'clearText': S.text=''; $('textInput').value=''; send(true); break;
-    case 'textOnly': S.textOnly=!!command.value; $('chkTextOnly').checked=S.textOnly; lastKey=''; send(true); break;
+    case 'text': S.text=String(command.value||''); $('textInput').value=S.text; send(true,{only:PROGRAM_TEXT_KEYS}); break;
+    case 'clearText': S.text=''; $('textInput').value=''; send(true,{only:PROGRAM_TEXT_KEYS}); break;
+    case 'textOnly': S.textOnly=!!command.value; $('chkTextOnly').checked=S.textOnly; lastKey=''; send(true,{only:PROGRAM_TEXT_KEYS}); break;
     default: applied=false;
   }
   publishControlStatus();
@@ -9403,8 +9441,8 @@ function executeRemoteCommand(command){
 api.onRemoteCmd(executeRemoteCommand);
 
 // ---------- DOGAĐAJI ----------
-$('btnStart').addEventListener('click',startPause);
-$('btnReset').addEventListener('click',reset);
+$('btnStart').addEventListener('click',()=>startPause());
+$('btnReset').addEventListener('click',()=>reset());
 document.querySelectorAll('[data-adj]').forEach(b=>b.addEventListener('click',()=>adjust(+b.dataset.adj)));
 document.querySelectorAll('.tabs button[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 
@@ -9438,7 +9476,7 @@ $('fgColor').addEventListener('input',e=>{ S.fgColor=e.target.value; send(); });
 $('chkWarn').addEventListener('change',e=>{ S.useWarnColors=e.target.checked; send(); });
 $('warnYellow').addEventListener('input',e=>{ S.warnYellow=e.target.value; send(); });
 $('warnRed').addEventListener('input',e=>{ S.warnRed=e.target.value; send(); });
-$('chkTransparent').addEventListener('change',e=>{ S.transparent=e.target.checked; send(true); });
+$('chkTransparent').addEventListener('change',e=>{ S.transparent=e.target.checked; send(true,{only:PROGRAM_DISPLAY_KEYS}); });
 // PRO: chime zvuci
 $('chkChimes').addEventListener('change',e=>{ S.chimes=e.target.checked; send(); });
 // PRO: zakazani auto-start
@@ -9702,7 +9740,7 @@ function startLowerThirdOutro(){
   S.lowerThird.visible=true;
   S.lowerThird.until=0;
   renderPreviewLowerThird();
-  send(true);
+  send(true,{only:PROGRAM_LOWER_THIRD_KEYS});
   clearTimeout(lowerThirdTimer);
   clearLowerThirdOutroTimer();
   lowerThirdOutroTimer=setTimeout(()=>{
@@ -9741,7 +9779,7 @@ function showLowerThird(overrides={}, options={}){
   }
   fillLowerThirdControls();
   renderPreviewLowerThird();
-  if(!options.silent) send(!!options.forceProgram);
+  if(!options.silent) send(!!options.forceProgram,{only:PROGRAM_LOWER_THIRD_KEYS});
   scheduleLowerThirdHide(S.lowerThird.until);
 }
 function hideLowerThird(opts={}){
@@ -9755,7 +9793,7 @@ function hideLowerThird(opts={}){
   S.lowerThird.runtimeVersion=null;
   S.lowerThird.runtime=null;
   renderPreviewLowerThird();
-  if(!opts.silent) send(true);
+  if(!opts.silent) send(true,{only:PROGRAM_LOWER_THIRD_KEYS});
 }
 function cueLowerThirdData(i=currentCue, options={}){
   const c=cues[i];
@@ -11007,7 +11045,7 @@ function ltTakeStudio(){
     }};
   }
   renderPreviewLowerThird();
-  send(true);
+  send(true,{only:PROGRAM_LOWER_THIRD_KEYS});
   const badge=$('ltStudioBadge');
   if(badge){ badge.textContent='LIVE'; badge.classList.add('live'); }
   ltSetStatus(uiText('ltStudioLiveStatus'), 'live');
@@ -11246,7 +11284,7 @@ function buildPreviewGrid(){
       S.gridCell=i;
       lastKey='';
       buildGrid();
-      send(true);
+      send(true,{only:PROGRAM_DISPLAY_KEYS});
     });
     map.appendChild(d);
   }
@@ -11274,7 +11312,7 @@ function setGridSize(nN){
   if(!S.gridOn) S.gridOn=true;
   lastKey='';
   buildGrid();
-  send(true);
+  send(true,{only:PROGRAM_DISPLAY_KEYS});
 }
 function buildGrid(){
   const n=S.gridSize, sel=$('gridSel');
@@ -11284,7 +11322,7 @@ function buildGrid(){
   sel.innerHTML='';
   for(let i=0;i<n*n;i++){
     const d=document.createElement('div'); d.className='gc'+(i===S.gridCell?' sel':'');
-    d.addEventListener('click',()=>{ S.gridCell=i; lastKey=''; buildGrid(); send(true); });
+    d.addEventListener('click',()=>{ S.gridCell=i; lastKey=''; buildGrid(); send(true,{only:PROGRAM_DISPLAY_KEYS}); });
     sel.appendChild(d);
   }
   const sizeSel=$('gridSizeSel');
@@ -11293,7 +11331,7 @@ function buildGrid(){
   lastPreviewGridKey='';
   buildPreviewGrid();
 }
-$('chkGrid').addEventListener('change',e=>{ S.gridOn=e.target.checked; lastKey=''; buildGrid(); send(true); });
+$('chkGrid').addEventListener('change',e=>{ S.gridOn=e.target.checked; lastKey=''; buildGrid(); send(true,{only:PROGRAM_DISPLAY_KEYS}); });
 $('gridSizeSel').addEventListener('change',e=>setGridSize(+e.target.value));
 
 $('btnTake').addEventListener('click',()=>takePreview('transition'));
@@ -11309,9 +11347,9 @@ $('chkDirectProgram').addEventListener('change',e=>{
   refreshLayerProgramIndicators();
 });
 
-$('btnMsgSend').addEventListener('click',()=>{ S.message={text:$('msgInput').value.trim(),flash:$('chkMsgFlash').checked}; send(); });
+$('btnMsgSend').addEventListener('click',()=>{ S.message={text:$('msgInput').value.trim(),flash:$('chkMsgFlash').checked}; send(true,{only:PROGRAM_MESSAGE_KEYS}); });
 $('msgInput').addEventListener('keydown',e=>{ if(e.key==='Enter') $('btnMsgSend').click(); });
-$('btnMsgClear').addEventListener('click',()=>{ S.message={text:'',flash:false}; $('msgInput').value=''; send(); });
+$('btnMsgClear').addEventListener('click',()=>{ S.message={text:'',flash:false}; $('msgInput').value=''; send(true,{only:PROGRAM_MESSAGE_KEYS}); });
 
 // boja cue-a — palete tačkica
 let cueColorSel='';
@@ -11492,7 +11530,7 @@ function saveSelectedCueFromEditor(){
   c.note=$('cueNote').value.trim();
   c.color=cueColorSel;
   Object.assign(c,readCueLowerThirdEditorFields());
-  saveCues(); send(); renderCues(); updateButtons(); updateGoLabel(); updateLiveInfo();
+  saveCues(); send(true,{only:PROGRAM_RUNDOWN_KEYS}); renderCues(); updateButtons(); updateGoLabel(); updateLiveInfo();
 }
 
 function readCueEditorDuration(defaultDuration=S.durationMs){
@@ -11512,7 +11550,7 @@ function addCue(){
   cues.push(migrateCues([cue])[0]);
   selectedCue=cues.length-1;
   cueEditorMode='edit';
-  saveCues(); send(); renderCues(); updateButtons(); updateGoLabel(); updateLiveInfo();
+  saveCues(); send(true,{only:PROGRAM_RUNDOWN_KEYS}); renderCues(); updateButtons(); updateGoLabel(); updateLiveInfo();
   if(cueEditorOpen){ fillCueEditorFromSelection(); updateCueEditorMode(); }
 }
 $('btnCueNew').addEventListener('click',openNewCueEditor);
@@ -11553,7 +11591,7 @@ function parseRundownCSV(txt){
 function importRundownText(txt){
   const items=parseRundownCSV(txt);
   if(!items.length){ alert(t('cueImportNone')); return 0; }
-  cues=cues.concat(migrateCues(items)); saveCues(); send(); renderCues();
+  cues=cues.concat(migrateCues(items)); saveCues(); send(true,{only:PROGRAM_RUNDOWN_KEYS}); renderCues();
   return items.length;
 }
 $('btnCueImport').addEventListener('click',()=>$('cueFile').click());
@@ -12134,7 +12172,7 @@ $('chkAdvanced').addEventListener('change',e=>{
   localStorage.setItem('pt_advanced', e.target.checked?'1':'');
   applyAdvancedMode(e.target.checked);
 });
-$('chkFit').addEventListener('change',e=>{ S.fitWindow=e.target.checked; lastKey=''; send(true); });
+$('chkFit').addEventListener('change',e=>{ S.fitWindow=e.target.checked; lastKey=''; send(true,{only:PROGRAM_DISPLAY_KEYS}); });
 
 // ===== FAZA A: compact operater + draweri + overflow meni =====
 function applyCompactMode(on){ document.body.classList.toggle('compact', !!on); if(!on) closeDrawers(); syncShellMode(); }
@@ -12297,6 +12335,22 @@ $('msgInputC').addEventListener('keydown',e=>{ if(e.key==='Enter'){ $('msgInput'
 $('btnMsgSendC').addEventListener('click',()=>{ $('msgInput').value=$('msgInputC').value; $('btnMsgSend').click(); });
 
 api.onOutputState(open=>{ outputOpen=open; updateStatusCard(); updateOutputRoutingStatus(); publishControlStatus(); });
+function showOperatorAlert(text,kind='warn'){
+  let el=$('operatorAlert');
+  if(!el){
+    el=document.createElement('div'); el.id='operatorAlert'; el.setAttribute('role','alert');
+    el.style.cssText='position:fixed;left:50%;bottom:44px;transform:translateX(-50%);z-index:9999;max-width:min(640px,90vw);padding:10px 16px;border-radius:8px;font:600 13px/1.4 system-ui;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.45);pointer-events:none;';
+    document.body.appendChild(el);
+  }
+  el.style.background=kind==='error'?'#b3261e':'#9a6a00';
+  el.textContent=text; el.hidden=false;
+  clearTimeout(showOperatorAlert.timer);
+  showOperatorAlert.timer=setTimeout(()=>{el.hidden=true;},kind==='error'?15000:8000);
+}
+api.onOutputRendererGone?.(info=>{
+  const route=String(info&&info.route||'');
+  showOperatorAlert(uiText(info&&info.reloading?'outputRendererReloaded':'outputRendererFailed',{route}),info&&info.reloading?'warn':'error');
+});
 api.onOutputConfigState(state=>{
   outputRuntime=state&&typeof state==='object'?{primaryOpen:!!state.primaryOpen,revision:Number(state.revision)||0,primary:state.primary||null,routes:Array.isArray(state.routes)?state.routes:[]}:{primaryOpen:false,revision:0,primary:null,routes:[]};
   let rebound=false;
@@ -13375,10 +13429,10 @@ document.querySelectorAll('[data-timer-source-mode]').forEach(button=>button.add
 document.querySelectorAll('[data-timer-source-adjust]').forEach(button=>button.addEventListener('click',()=>adjust(Number(button.dataset.timerSourceAdjust)||0,timerInspectorAffectsProgram())));
 $('inspTimerMessageSend')?.addEventListener('click',()=>{
   S.message={text:$('inspTimerMessage').value.trim(),flash:$('inspTimerMessageFlash').checked};
-  $('msgInput').value=S.message.text;if($('msgInputC'))$('msgInputC').value=S.message.text;send(true);syncTimerInspector();
+  $('msgInput').value=S.message.text;if($('msgInputC'))$('msgInputC').value=S.message.text;send(true,{only:PROGRAM_MESSAGE_KEYS});syncTimerInspector();
 });
 $('inspTimerMessage')?.addEventListener('keydown',event=>{if(event.key==='Enter')$('inspTimerMessageSend').click();});
-$('inspTimerMessageClear')?.addEventListener('click',()=>{S.message={text:'',flash:false};$('msgInput').value='';if($('msgInputC'))$('msgInputC').value='';send(true);syncTimerInspector();});
+$('inspTimerMessageClear')?.addEventListener('click',()=>{S.message={text:'',flash:false};$('msgInput').value='';if($('msgInputC'))$('msgInputC').value='';send(true,{only:PROGRAM_MESSAGE_KEYS});syncTimerInspector();});
 $('inspTimerBg')?.addEventListener('input',event=>updateTimerInspectorState(state=>{state.bgColor=event.target.value;}));
 $('inspTimerFg')?.addEventListener('input',event=>updateTimerInspectorState(state=>{state.fgColor=event.target.value;}));
 $('inspTimerFont')?.addEventListener('change',event=>updateTimerInspectorState(state=>{state.font=event.target.value;}));

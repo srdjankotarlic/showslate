@@ -836,7 +836,12 @@ function networkInfo() {
   return { ip: lanIP(), port: serverPort, running: !!serverPort, clients: sseClients.size, token: CMD_TOKEN, oscPort };
 }
 function pushNetworkInfo() {
-  if (controlWin && !controlWin.isDestroyed()) controlWin.webContents.send('network-info', networkInfo());
+  if (!controlWin || controlWin.isDestroyed()) return;
+  const contents = controlWin.webContents;
+  // Skip while the renderer is reloading or after it crashed; sending then floods the log
+  // with "Render frame was disposed" every 3 seconds.
+  if (contents.isDestroyed() || contents.isCrashed() || contents.isLoadingMainFrame()) return;
+  contents.send('network-info', networkInfo());
 }
 setInterval(pushNetworkInfo, 3000);
 
@@ -964,6 +969,30 @@ function outputRuntimeSnapshot() {
     })
   };
 }
+// A crashed output renderer leaves the audience looking at a frozen or blank surface.
+// Output windows are pure views of lastState, so reloading is safe: did-finish-load
+// re-dispatches the current Program revision. Bounded so a crash loop cannot spin.
+function watchOutputRendererCrash(win, label) {
+  if (!win || win.isDestroyed()) return;
+  const recent = [];
+  win.webContents.on('render-process-gone', (event, details) => {
+    const reason = details && details.reason || 'unknown';
+    if (reason === 'clean-exit' || win.isDestroyed()) return;
+    const now = Date.now();
+    while (recent.length && now - recent[0] > 60000) recent.shift();
+    recent.push(now);
+    const willReload = recent.length <= 3;
+    console.error('SHOWSLATE_OUTPUT_RENDERER_GONE route=' + label + ' reason=' + reason + ' reload=' + willReload);
+    if (controlWin && !controlWin.isDestroyed()) {
+      controlWin.webContents.send('output-renderer-gone', { route: label, reason, reloading: willReload });
+    }
+    if (!willReload) return;
+    setTimeout(() => {
+      if (!win.isDestroyed()) win.webContents.reload();
+    }, 250);
+  });
+}
+
 function pushOutputState() {
   if (!controlWin || controlWin.isDestroyed()) return;
   controlWin.webContents.send('output-state', !!outputWin || auxOutputs.size > 0);
@@ -1162,6 +1191,7 @@ function createAuxOutputWindow(cfg, target) {
   };
   auxOutputs.set(normalized.id, rec);
   watchLiveInputConsumer(win);
+  watchOutputRendererCrash(win, normalized.id);
   win.loadFile('output.html', { query: { routeId: normalized.id, outputRole: normalized.role } });
   win.webContents.on('did-finish-load', () => {
     if (lastState) dispatchAuxState(rec, lastState);
@@ -1284,6 +1314,7 @@ function createOutputWindow(displayId) {
   });
   outputWin = win;
   watchLiveInputConsumer(win);
+  watchOutputRendererCrash(win, 'primary');
   if (frameless) win.setAlwaysOnTop(true, 'floating');
   if (SMOKE) {
     win.loadFile('output.html', { query: {
@@ -2881,6 +2912,21 @@ async function runOutputRoutingSmoke() {
 }
 
 // ---------------- START ----------------
+// One operator instance per profile. A second launch (double-clicked Dock icon, a Stream
+// Deck "open app" key) would otherwise start another controller on the same show file,
+// fight over the HTTP/OSC ports and open a second set of output windows.
+const SINGLE_INSTANCE_EXEMPT = SMOKE || process.argv.includes('--print-build-info');
+if (!SINGLE_INSTANCE_EXEMPT && !app.requestSingleInstanceLock()) {
+  console.log('SHOWSLATE_ALREADY_RUNNING focusing the existing operator window');
+  app.exit(0);
+} else if (!SINGLE_INSTANCE_EXEMPT) {
+  app.on('second-instance', () => {
+    if (!controlWin || controlWin.isDestroyed()) return;
+    if (controlWin.isMinimized()) controlWin.restore();
+    controlWin.show();
+    controlWin.focus();
+  });
+}
 app.whenReady().then(async () => {
   if (process.argv.includes('--print-build-info')) {
     console.log(JSON.stringify(getBuildInfo(), null, 2));

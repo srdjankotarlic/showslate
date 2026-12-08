@@ -10,6 +10,10 @@ const OWNED_ENTRIES = [
   'Local Storage',
   'Preferences'
 ];
+// Chromium-owned stores must be copied as a whole or not at all. Merging individual
+// LevelDB files into a live store can resurrect stale records or corrupt the database.
+const WHOLE_ENTRIES = new Set(['Local Storage', 'Preferences']);
+const MIGRATION_MARKER = 'showslate-migration-v1.json';
 
 function copyMissing(source, destination) {
   const stat = fs.lstatSync(source);
@@ -31,6 +35,11 @@ function migrateLegacyUserData({ appDataDir, currentUserDataDir, legacyNames = L
   if (!appDataDir || !currentUserDataDir) throw new Error('appDataDir and currentUserDataDir are required');
   const current = path.resolve(currentUserDataDir);
   fs.mkdirSync(current, { recursive: true });
+  // Migration is a one-time operation. Without this guard every launch re-copied any file
+  // the operator (or Chromium) had removed since, including deleted media and backups.
+  if (fs.existsSync(path.join(current, MIGRATION_MARKER))) {
+    return { migrated: false, copiedFiles: 0, sources: [] };
+  }
   const sources = [];
   let copiedFiles = 0;
 
@@ -41,7 +50,9 @@ function migrateLegacyUserData({ appDataDir, currentUserDataDir, legacyNames = L
     for (const entry of OWNED_ENTRIES) {
       const sourceEntry = path.join(source, entry);
       if (!fs.existsSync(sourceEntry)) continue;
-      copiedFromSource += copyMissing(sourceEntry, path.join(current, entry));
+      const destinationEntry = path.join(current, entry);
+      if (WHOLE_ENTRIES.has(entry) && fs.existsSync(destinationEntry)) continue;
+      copiedFromSource += copyMissing(sourceEntry, destinationEntry);
     }
     if (copiedFromSource) {
       copiedFiles += copiedFromSource;
@@ -50,7 +61,7 @@ function migrateLegacyUserData({ appDataDir, currentUserDataDir, legacyNames = L
   }
 
   if (copiedFiles) {
-    fs.writeFileSync(path.join(current, 'showslate-migration-v1.json'), JSON.stringify({
+    fs.writeFileSync(path.join(current, MIGRATION_MARKER), JSON.stringify({
       schemaVersion: 1,
       migratedAt: new Date().toISOString(),
       sources,
@@ -60,4 +71,4 @@ function migrateLegacyUserData({ appDataDir, currentUserDataDir, legacyNames = L
   return { migrated: copiedFiles > 0, copiedFiles, sources };
 }
 
-module.exports = { LEGACY_USER_DATA_NAMES, OWNED_ENTRIES, migrateLegacyUserData };
+module.exports = { LEGACY_USER_DATA_NAMES, OWNED_ENTRIES, MIGRATION_MARKER, migrateLegacyUserData };
