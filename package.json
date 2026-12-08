@@ -123,7 +123,7 @@
     "electron-winstaller@5.4.0": true
   },
   "overrides": {
-    "minimatch@>=7 <11.0.1": "11.0.1",
+    "minimatch@>=7 <11.0.12": "11.0.12",
     "axios": "^1.18.1"
   },
   "build": {
