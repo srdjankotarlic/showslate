@@ -2,7 +2,7 @@
 
 All notable changes to ShowSlate are documented here.
 
-## Unreleased
+## 0.12.0-beta.9 — 2026-12-08
 
 Operator QA pass (full show run-through as a video engineer / director).
 
