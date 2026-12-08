@@ -57,6 +57,9 @@
     font-size:6vh; font-weight:700; padding:0 5vw; line-height:1.15;
     white-space:pre-wrap; display:none;}
   #msg.flash{animation:pulse .8s steps(2,start) infinite;}
+  /* Presenter messages are for the stage. An Audience route that is not currently showing
+     the timer (slides, video, logo) is the room screen: never put "WRAP UP" there. */
+  body.role-audience.no-timer-stage #msg{display:none!important;}
   #timer.neg{animation:pulse 1s steps(2,start) infinite;}
   @keyframes pulse{50%{opacity:.25;}}
 
@@ -893,6 +896,7 @@ function applyTimerLayerStage(){
     key = 'none';
     css = () => { stage.style.display = 'none'; stage.style.zIndex = ''; stage.style.transform=''; stage.style.transformOrigin=''; stage.style.filter=''; stage.style.mixBlendMode=''; stage.style.clipPath=''; stage.style.borderRadius=''; applyProjectionMask(stage,null); };
   }
+  document.body.classList.toggle('no-timer-stage', !tl);
   if (key !== lastStageKey){ lastStageKey = key; css(); lastKey=''; }
 }
 
