@@ -8,6 +8,8 @@
   <strong>Open-source live event software for conferences and AV crews: layered scenes, Preview/Program switching, lower thirds, timers, a rundown, Program recording, projector mapping and multiple outputs to LED walls, projectors and confidence monitors.</strong>
 </p>
 
+<p align="center">By <strong><a href="https://github.com/srdjankotarlic">Srdjan Kotarlic</a></strong>, independent developer of live-production tools.</p>
+
 <p align="center">
   <a href="https://github.com/srdjankotarlic/showslate/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/srdjankotarlic/showslate/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/srdjankotarlic/showslate/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/srdjankotarlic/showslate?include_prereleases&label=beta"></a>
