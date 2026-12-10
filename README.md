@@ -60,6 +60,8 @@ Choose ShowSlate when a small event team needs to prepare scenes, run a conferen
 ShowSlate is not a replacement for every one of these products. Its useful niche is the space between a simple media player or timer and a full broadcast, VJ or presentation suite.
 
 > Need only a large countdown, OBS overlay, phone remote and simple rundown? Use the smaller **[ProTimer](https://github.com/srdjankotarlic/protimer)**. Choose ShowSlate when you need layered scenes, Preview/Program switching, live inputs or several controlled outputs.
+>
+> Need PowerPoint or PDF slides inside OBS Studio with a presenter view? Use **[PPTBridge SK](https://github.com/srdjankotarlic/pptbridge-sk-obs)**.
 
 ## Live compositor workflow
 
