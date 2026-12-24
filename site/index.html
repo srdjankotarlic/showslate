@@ -9,7 +9,7 @@
   <meta name="keywords" content="live compositor software, program recording software, projector mapping software, projection mapping beta, LED wall canvas software, multi display output software, window capture software, capture card display software, preview program switcher, event show control, conference room control software, speaker timer, lower third software, run of show software, offline show control">
   <meta name="author" content="Srdjan Kotarlic">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
-  <meta name="theme-color" content="#101419">
+  <meta name="theme-color" content="#0c0c0c">
   <link rel="canonical" href="https://srdjankotarlic.github.io/showslate/">
   <link rel="alternate" hreflang="en" href="https://srdjankotarlic.github.io/showslate/">
   <link rel="alternate" hreflang="x-default" href="https://srdjankotarlic.github.io/showslate/">
@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" href="assets/icon.png">
   <link rel="apple-touch-icon" href="assets/icon.png">
   <link rel="manifest" href="site.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=0.12.0-beta.9-1">
+  <link rel="stylesheet" href="styles.css?v=0.12.0-beta.9-2">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="ShowSlate">
@@ -25,14 +25,14 @@
   <meta property="og:title" content="ShowSlate | Mac-first Live Event Compositor">
   <meta property="og:description" content="Prepare layered scenes and conference cues in Preview, TAKE them to Program, record locally and route multiple venue displays.">
   <meta property="og:url" content="https://srdjankotarlic.github.io/showslate/">
-  <meta property="og:image" content="https://srdjankotarlic.github.io/showslate/assets/social-preview.png?v=0.12.0-beta.9-1">
+  <meta property="og:image" content="https://srdjankotarlic.github.io/showslate/assets/social-preview.png?v=0.12.0-beta.9-2">
   <meta property="og:image:width" content="1600">
   <meta property="og:image:height" content="900">
   <meta property="og:image:alt" content="ShowSlate Live Compositor operator workspace">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="ShowSlate | Mac-first Live Event Compositor">
   <meta name="twitter:description" content="A coordinated local workflow for scenes, conference cues, Preview/Program, recording and venue displays. Free public beta.">
-  <meta name="twitter:image" content="https://srdjankotarlic.github.io/showslate/assets/social-preview.png?v=0.12.0-beta.9-1">
+  <meta name="twitter:image" content="https://srdjankotarlic.github.io/showslate/assets/social-preview.png?v=0.12.0-beta.9-2">
 
   <script type="application/ld+json">
   {
@@ -140,7 +140,7 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header">
     <a class="brand" href="#top" aria-label="ShowSlate home">
-      <img src="assets/icon.png" width="34" height="34" alt="">
+      <img src="assets/mark.svg" width="40" height="40" alt="">
       <span>ShowSlate</span>
       <span class="edition">Live Compositor</span>
       <span class="beta">Beta</span>
@@ -157,12 +157,12 @@
 
   <main id="main">
     <section class="hero" id="top" aria-labelledby="hero-title">
-      <div class="hero-shade" aria-hidden="true"></div>
       <div class="hero-content">
+        <img class="logo" src="assets/mark.svg" width="188" height="188" alt="">
         <p class="eyebrow">Mac-first public beta · free and open source</p>
         <h1 id="hero-title">ShowSlate</h1>
         <p class="hero-lead">Run layered media, live inputs and conference cues across local venue screens from one Preview/Program workspace.</p>
-        <p class="byline" style="margin:10px 0 0;font-size:15px;opacity:.85">By <a href="https://srdjankotarlic.github.io/" rel="author">Srdjan Kotarlic</a>, independent developer of live-production tools</p>
+        <p class="byline">By <a href="https://srdjankotarlic.github.io/" rel="author">Srdjan Kotarlic</a>, independent developer of live-production tools</p>
         <div class="hero-actions">
           <a class="button primary" href="https://github.com/srdjankotarlic/showslate/releases/download/v0.12.0-beta.9/ShowSlate-0.12.0-beta.9-arm64.dmg">Download for Mac · Apple Silicon</a>
           <a class="button secondary" href="#workflow">See how it works</a>
@@ -176,8 +176,12 @@
         <p class="hero-beta-note"><strong>Public beta:</strong> the packaged Mac app is the primary tested build. Expect unfinished hardware workflows, rehearse the exact signal chain and keep a fallback for live events.</p>
         <p class="windows-note"><strong>Windows x64 is experimental.</strong> Native CI packages pass, but physical Windows operator and hardware validation is still needed. <a href="https://github.com/srdjankotarlic/showslate/releases/download/v0.12.0-beta.9/ShowSlate-Setup-0.12.0-beta.9.exe">Download Windows Setup for off-air testing.</a></p>
         <p class="edition-link">Need only a simple countdown and OBS timer overlay? <a href="https://srdjankotarlic.github.io/protimer/">Use ProTimer instead.</a></p>
-        <p class="edition-link">Need to play PowerPoint and PDF decks on a projector with speaker notes? <a href="https://srdjankotarlic.github.io/stagedeck/">Use StageDeck, open source and $3 once.</a></p>
+        <p class="edition-link">Need to play PowerPoint and PDF decks on a projector with speaker notes? <a href="https://srdjankotarlic.github.io/stagedeck/">Use StageDeck, open source and paid once.</a></p>
       </div>
+        <figure class="screen-feature opening">
+          <img src="assets/live-compositor-workspace.webp" srcset="assets/live-compositor-workspace-1400.webp 1400w, assets/live-compositor-workspace.webp 2880w" sizes="(max-width:860px) 100vw, 1320px" width="2880" height="1800" fetchpriority="high" alt="ShowSlate Live Compositor with Preview, Program, rundown, scenes, layers and audio mixer">
+          <figcaption><strong>Live operator workspace</strong><span>Preview, Program, scene composition and output status stay connected.</span></figcaption>
+        </figure>
     </section>
 
     <section class="problem-band" aria-labelledby="problem-title">
@@ -328,20 +332,16 @@
         <p class="eyebrow">Real product screens</p>
         <h2 id="screens-title">See the actual operator workflow</h2>
         <figure class="screen-feature">
-          <img src="assets/live-compositor-workspace.png" width="1280" height="802" loading="eager" alt="ShowSlate Live Compositor with Preview, Program, rundown, scenes, layers and audio mixer">
-          <figcaption><strong>Live operator workspace</strong><span>Preview, Program, scene composition and output status stay connected.</span></figcaption>
-        </figure>
-        <figure class="screen-feature">
-          <img src="assets/projector-mapping.png" width="1280" height="800" loading="lazy" alt="ShowSlate projector mapping workspace with a custom LED canvas, corner points and calibration grid">
+          <img src="assets/projector-mapping.webp" srcset="assets/projector-mapping-1400.webp 1400w, assets/projector-mapping.webp 2814w" sizes="(max-width:860px) 100vw, 1320px" width="2814" height="1758" loading="lazy" alt="ShowSlate projector mapping workspace with a custom LED canvas, corner points and calibration grid">
           <figcaption><strong>Projector mapping</strong><span>Assign a Canvas region to an output, align four corner points and calibrate with a visible grid.</span></figcaption>
         </figure>
         <div class="screen-pair">
           <figure class="screen-feature">
-            <img src="assets/output-routing.png" width="1159" height="745" loading="lazy" alt="Output Routing with two destinations, independent canvases and projector mapping">
+            <img src="assets/output-routing.webp" srcset="assets/output-routing-1400.webp 1400w, assets/output-routing.webp 2256w" sizes="(max-width:860px) 100vw, 640px" width="2256" height="1456" loading="lazy" alt="Output Routing with two destinations, independent canvases and projector mapping">
             <figcaption><strong>Output Routing</strong><span>Every destination keeps its display identity, Canvas resolution, scaling and optional projector map.</span></figcaption>
           </figure>
           <figure class="screen-feature">
-            <img src="assets/lower-third-studio.png" width="1440" height="900" loading="lazy" alt="Lower Third Studio with templates, layers, canvas and inspector">
+            <img src="assets/lower-third-studio.webp" srcset="assets/lower-third-studio-1400.webp 1400w, assets/lower-third-studio.webp 2814w" sizes="(max-width:860px) 100vw, 640px" width="2814" height="1734" loading="lazy" alt="Lower Third Studio with templates, layers, canvas and inspector">
             <figcaption><strong>Lower Third Studio</strong><span>Preview locally, then TAKE with data from the LIVE cue.</span></figcaption>
           </figure>
         </div>

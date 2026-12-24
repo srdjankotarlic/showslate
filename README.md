@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="build/icon.png" width="112" alt="ShowSlate Live Compositor icon">
+  <img src="docs/images/logo.png" width="176" alt="ShowSlate Live Compositor icon">
 </p>
 
 <h1 align="center">ShowSlate: free live event compositor and show control for Mac</h1>
@@ -65,7 +65,7 @@ ShowSlate is not a replacement for every one of these products. Its useful niche
 >
 > Need PowerPoint or PDF slides inside OBS Studio with a presenter view? Use **[PPTBridge SK](https://github.com/srdjankotarlic/pptbridge-sk-obs)**.
 >
-> Need to play PowerPoint and PDF decks fullscreen on a projector, with speaker notes on a second monitor? Use the $2 open-source **[StageDeck](https://github.com/srdjankotarlic/stagedeck)**.
+> Need to play PowerPoint and PDF decks fullscreen on a projector, with speaker notes on a second monitor? Use the open-source **[StageDeck](https://github.com/srdjankotarlic/stagedeck)**.
 
 ## Live compositor workflow
 

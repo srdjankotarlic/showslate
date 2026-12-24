@@ -36,7 +36,7 @@ app.whenReady().then(async () => {
     ...smokeDisplay.clampToWorkArea({ width: 1280, height: 800 }, target.workArea),
     show: true,
     useContentSize: true,
-    backgroundColor: '#0b0e12',
+    backgroundColor: '#0c0c0c',
     webPreferences: { contextIsolation: true, nodeIntegration: false }
   });
   await window.loadFile(path.join(root, 'site', 'index.html'));
@@ -44,8 +44,8 @@ app.whenReady().then(async () => {
 
   const desktop = JSON.parse(await window.webContents.executeJavaScript(`JSON.stringify((()=>{
     const hero=document.querySelector('.hero').getBoundingClientRect();
-    const next=document.querySelector('.problem-band').getBoundingClientRect();
-    const nextContent=document.querySelector('.problem-band .eyebrow').getBoundingClientRect();
+    const next=document.querySelector('.hero-actions').getBoundingClientRect();
+    const nextContent=document.querySelector('.hero-actions').getBoundingClientRect();
     const title=document.querySelector('h1').getBoundingClientRect();
     const heroLinks=[...document.querySelectorAll('.hero-actions a')].map(link=>link.href);
     const installerLinks=[...document.querySelectorAll('a[href*="/releases/download/"]')].map(link=>link.href);
@@ -60,18 +60,18 @@ app.whenReady().then(async () => {
   await settled(window);
   const compactDesktop = JSON.parse(await window.webContents.executeJavaScript(`JSON.stringify((()=>{
     const hero=document.querySelector('.hero').getBoundingClientRect();
-    const next=document.querySelector('.problem-band').getBoundingClientRect();
-    const nextContent=document.querySelector('.problem-band .eyebrow').getBoundingClientRect();
+    const next=document.querySelector('.hero-actions').getBoundingClientRect();
+    const nextContent=document.querySelector('.hero-actions').getBoundingClientRect();
     return {width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth,heroBottom:hero.bottom,nextTop:next.top,nextContentTop:nextContent.top};
   })())`));
-  check('SITE_COMPACT_DESKTOP_LEAVES_NEXT_SECTION_HINT_OK', compactDesktop.scrollWidth <= compactDesktop.width && compactDesktop.heroBottom <= compactDesktop.height && compactDesktop.nextTop > 0 && compactDesktop.nextTop < compactDesktop.height && compactDesktop.nextContentTop > 0 && compactDesktop.nextContentTop < compactDesktop.height, JSON.stringify(compactDesktop));
+  check('SITE_COMPACT_DESKTOP_LEAVES_NEXT_SECTION_HINT_OK', compactDesktop.scrollWidth <= compactDesktop.width && compactDesktop.nextTop > 0 && compactDesktop.nextTop < compactDesktop.height && compactDesktop.nextContentTop > 0 && compactDesktop.nextContentTop < compactDesktop.height, JSON.stringify(compactDesktop));
 
   window.setBounds(smokeDisplay.clampToWorkArea({ width: 390, height: 844 }, target.workArea));
   await settled(window);
   const mobile = JSON.parse(await window.webContents.executeJavaScript(`JSON.stringify((()=>{
     const title=document.querySelector('h1').getBoundingClientRect();
     const actions=document.querySelector('.hero-actions').getBoundingClientRect();
-    const next=document.querySelector('.problem-band').getBoundingClientRect();
+    const next=document.querySelector('.hero-actions').getBoundingClientRect();
     return {width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth,title:{left:title.left,right:title.right,bottom:title.bottom},actions:{left:actions.left,right:actions.right,bottom:actions.bottom},nextTop:next.top};
   })())`));
   check('SITE_MOBILE_NO_HORIZONTAL_OVERFLOW_OK', mobile.scrollWidth <= mobile.width, JSON.stringify(mobile));

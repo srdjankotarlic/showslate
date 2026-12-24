@@ -4,12 +4,12 @@
   "description": "Free open-source live compositor with layered scenes, Preview and Program, local Program recording, independent multi-display canvases and projector mapping. Public beta.",
   "start_url": "/showslate/",
   "display": "standalone",
-  "background_color": "#0b0e12",
-  "theme_color": "#101419",
+  "background_color": "#0c0c0c",
+  "theme_color": "#0c0c0c",
   "icons": [
     {
       "src": "assets/icon.png",
-      "sizes": "256x256",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     }
