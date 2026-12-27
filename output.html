@@ -36,6 +36,24 @@
   .scene-layer.fit-contain img,.scene-layer.fit-contain video,.scene-layer.fit-contain iframe,.scene-layer.fit-contain object{object-fit:contain;}
   .scene-layer.fit-cover img,.scene-layer.fit-cover video{object-fit:cover;}
   .scene-layer.fit-fill img,.scene-layer.fit-fill video{object-fit:fill;}
+  .scene-layer-content[data-slide-effect]{isolation:isolate;}
+  .scene-layer-content[data-slide-effect]>:first-child,
+  .scene-layer-content[data-slide-effect]>[data-slide-outgoing]{
+    position:absolute;inset:0;animation-duration:var(--slide-ms);animation-fill-mode:both;
+    animation-timing-function:linear;
+  }
+  .scene-layer-content[data-slide-effect]>:first-child{z-index:1;}
+  .scene-layer-content[data-slide-effect="fade"]>*{mix-blend-mode:plus-lighter;}
+  .scene-layer-content[data-slide-effect="fade"]>:first-child{animation-name:slideFadeIn;}
+  .scene-layer-content[data-slide-effect="fade"]>[data-slide-outgoing]{animation-name:slideFadeOut;}
+  .scene-layer-content[data-slide-effect="slide"]>:first-child{animation-name:slideMoveIn;}
+  .scene-layer-content[data-slide-effect="slide"]>[data-slide-outgoing]{animation-name:slideMoveOut;}
+  .scene-layer-content[data-slide-effect="swipe"]>:first-child{animation-name:slideWipeIn;}
+  @keyframes slideFadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes slideFadeOut{from{opacity:1}to{opacity:0}}
+  @keyframes slideMoveIn{from{transform:translateX(100%)}to{transform:translateX(0)}}
+  @keyframes slideMoveOut{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+  @keyframes slideWipeIn{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
   .scene-text{width:100%; height:100%; display:flex; align-items:center; justify-content:center; text-align:center;
     padding:1.5vmin; font-weight:780; line-height:1.05; white-space:pre-wrap; word-break:break-word;}
   .live-input-placeholder{position:absolute;inset:0;display:grid;place-items:center;padding:3vh;background:#090b0e;color:#8c949f;font-size:2vh;font-weight:700;letter-spacing:.12em;text-align:center;text-transform:uppercase;}
@@ -198,6 +216,7 @@
   <div id="blackout"></div>
 
 <script src="src/compositor/model.js"></script>
+<script src="src/live-mode/sequence.js"></script>
 <script src="src/compositor/media-transport.js"></script>
 <script src="src/live-input/consumer.js"></script>
 <script src="i18n.js?v=20260703-i18n2"></script>
@@ -206,6 +225,7 @@ const IS_ELECTRON = !!window.pt;
 const api = window.pt || null;
 const PTCOMP = window.ShowSlateCompositor;
 const PTMEDIA = window.ShowSlateMediaTransport;
+const sequenceClock = window.ShowSlateSequence;
 const OUTPUT_QUERY = new URLSearchParams(location.search);
 const OUTPUT_ROLES = ['audience','confidence','timer','stream','door'];
 let outputRole = OUTPUT_ROLES.includes(OUTPUT_QUERY.get('outputRole')) ? OUTPUT_QUERY.get('outputRole') : 'audience';
@@ -220,7 +240,7 @@ let sceneFrameRevision = 0;
 const mappedRuntimeNodes = new Map();
 const liveInputConsumer = IS_ELECTRON && window.ShowSlateLiveInput
   ? new window.ShowSlateLiveInput.LiveInputConsumer(api,{label:'output'}) : null;
-let lastAckRevision = 0;
+let lastAckRevision = 0, ackFrame = null, ackRetry = null;
 const ltPhaseMediaFailures = new Map();
 const ltPhaseAnchors = new Map();
 let isFS = false, fitMode = false, lastFitH = 0;   // kompaktan prozor (prati tajmer)
@@ -258,11 +278,56 @@ function fmtSecs(s, neg){
 }
 function fmtMs(ms){ return ms>=0 ? fmtSecs(Math.ceil(ms/1000),false) : fmtSecs(Math.floor(-ms/1000),true); }
 
+// One deadline per output, regardless of the number of layers. A late IPC
+// packet, a minimized desk or opening Program mid-cue must not freeze a list.
+// Browser clients on other machines follow the sender's explicit changes.
+let outputSlideTimer=null, renderFallback=null, timerFallback=null;
+function scheduleOutputSlides(){
+  if(!IS_ELECTRON)return;
+  clearTimeout(outputSlideTimer);
+  outputSlideTimer=null;
+  const at=sequenceClock.now();
+  let next=Infinity;
+  for(const layer of activeScene()?.layers||[]){
+    if(!layer?.slideList||layer.visible===false)continue;
+    sequenceClock.tick(layer,at);
+    next=Math.min(next,sequenceClock.deadline(layer.slideList));
+  }
+  if(Number.isFinite(next)){
+    outputSlideTimer=setTimeout(()=>{
+      scheduleOutputSlides();
+      outputRenderDirty=true;
+      renderFrame();
+    },Math.max(1,Math.ceil(next-sequenceClock.now())));
+  }
+}
+function requestOutputRender(){
+  outputRenderDirty=true;
+  // Hidden Chromium windows sometimes suspend RAF after decoding a clip.
+  // Keep a single fallback per pending state, never poll the entire scene.
+  if(!renderFallback)renderFallback=setTimeout(()=>{
+    renderFallback=null;
+    if(outputRenderDirty)renderFrame();
+  },32);
+}
+function syncTimerFallback(){
+  const active=(S.running||S.mode==='clock')&&activeScene()?.layers?.some(layer=>layer?.type==='timer'&&layer.visible!==false);
+  if(!active){
+    clearInterval(timerFallback);
+    timerFallback=null;
+    return;
+  }
+  if(!timerFallback)timerFallback=setInterval(()=>{
+    if(performance.now()-lastDynamicRenderAt>=100)renderFrame();
+  },100);
+}
 function applyState(s){
   const fitStateChanged=!S || !!s.fitWindow!==!!S.fitWindow || !!s.gridOn!==!!S.gridOn;
   if (S && (s.mode!==S.mode || s.durationMs!==S.durationMs)) prevRem = null;
   S = s;
-  outputRenderDirty = true;
+  scheduleOutputSlides();
+  syncTimerFallback();
+  requestOutputRender();
   // Audio routing is a live safety control. Apply it immediately instead of
   // waiting for a potentially throttled animation frame.
   syncSceneMediaRuntime();
@@ -346,16 +411,22 @@ function outputDomReadyForState(state){
   return document.body.dataset.outputRole===outputRole;
 }
 function scheduleOutputAcknowledgement(state){
+  // Only the latest delivery can be acknowledged. If the window is hidden,
+  // do not retain one animation callback per command or report a false ACK.
+  if(ackFrame!==null)cancelAnimationFrame(ackFrame);
+  clearTimeout(ackRetry);
+  ackFrame=ackRetry=null;
   if(!IS_ELECTRON||!api||!api.ackOutput||!state||!state._dispatch) return;
   const dispatch={...state._dispatch};
   const revision=Math.max(0,Number(dispatch.revision)||0);
   if(!revision||revision<=lastAckRevision) return;
   const started=Date.now();
   const attempt=()=>{
+    ackFrame=ackRetry=null;
     if(!S||!S._dispatch||Number(S._dispatch.revision)!==revision) return;
     renderRoleView();
     if(!outputDomReadyForState(S)){
-      if(Date.now()-started<1500) setTimeout(attempt,40);
+      if(Date.now()-started<1500)ackRetry=setTimeout(attempt,40);
       return;
     }
     lastAckRevision=revision;
@@ -372,7 +443,7 @@ function scheduleOutputAcknowledgement(state){
       renderedAt:Date.now()
     });
   };
-  requestAnimationFrame(()=>requestAnimationFrame(attempt));
+  ackFrame=requestAnimationFrame(()=>{ackFrame=requestAnimationFrame(attempt);});
 }
 
 // media:// → HTTP URL (Electron: 127.0.0.1 baza iz state-a; browser/OBS: relativno)
@@ -530,7 +601,8 @@ function syncMappedMedia(source,clone,allowAudio=false){
       const sourceUrl=original.currentSrc||original.src;
       if(media.currentSrc!==sourceUrl&&media.src!==sourceUrl)media.src=sourceUrl;
       media.loop=original.loop;media.playbackRate=original.playbackRate;
-      if(Number.isFinite(original.currentTime)&&Math.abs((media.currentTime||0)-original.currentTime)>.18)try{media.currentTime=original.currentTime;}catch(_){}
+      const tolerance=original.paused ? 0.0005 : 0.18;
+      if(Number.isFinite(original.currentTime)&&Math.abs((media.currentTime||0)-original.currentTime)>tolerance)try{media.currentTime=original.currentTime;}catch(_){}
       if(original.paused)media.pause();else media.play().catch(()=>{});
     }
   });
@@ -710,6 +782,146 @@ function bindOutputVideo(video,layer){
   });
   video.dataset.mediaRuntimeSignature=signature;
 }
+function releaseOutputElement(media){
+  if(typeof media.__showSlateTransportCleanup==='function')media.__showSlateTransportCleanup();
+  media.muted=true;media.defaultMuted=true;
+  try{media.pause();media.srcObject=null;media.removeAttribute('src');media.load();}catch(_){}
+}
+function clearSlideBuffer(box){
+  const media=box.__slideBuffer;
+  if(!media)return;
+  delete box.__slideBuffer;
+  media.onload=media.onloadeddata=null;
+  if(media.tagName==='VIDEO')releaseOutputElement(media);
+  else media.removeAttribute('src');
+}
+function slideMatches(media,item){
+  return !!media&&media.tagName===(item.type==='video'?'VIDEO':'IMG')&&media.getAttribute('src')===mediaSrc(item.src);
+}
+function bufferSlide(box,item){
+  if(slideMatches(box.__slideBuffer,item))return box.__slideBuffer;
+  clearSlideBuffer(box);
+  const media=document.createElement(item.type==='video'?'video':'img');
+  if(item.type==='video'){
+    media.muted=media.defaultMuted=true;
+    media.preload='auto';
+    media.playsInline=true;
+  }else media.decoding='async';
+  media.src=mediaSrc(item.src);
+  box.__slideBuffer=media;
+  if(item.type==='image'&&media.decode){
+    media.__decoded=false;
+    media.decode().then(()=>{
+      media.__decoded=true;
+      if(box.isConnected&&box.__slideBuffer===media&&media.onload)requestOutputRender();
+    }).catch(()=>{});
+  }
+  return media;
+}
+let slideRun=0;
+function clearSlideTransition(box){
+  const run=box.__slideTransition;
+  if(!run)return;
+  clearTimeout(run.timer);
+  delete box.__slideTransition;
+  // Projector mapping clones the content tree including animation styles.
+  // Retire both copies together without restarting the mapped decoder.
+  const mapped=$('mappingSurfaceHost').querySelectorAll('[data-slide-run="'+run.id+'"]');
+  for(const content of [box.firstElementChild,...mapped]){
+    const old=content?.querySelector('[data-slide-outgoing]');
+    if(old?.tagName==='VIDEO')releaseOutputElement(old);
+    old?.remove();
+    if(!content)continue;
+    delete content.dataset.slideRun;
+    delete content.dataset.slideEffect;
+    content.style.removeProperty('--slide-ms');
+  }
+}
+function transitionSlide(box,current,media,list){
+  const content=box.firstElementChild;
+  const effect=list.transition;
+  const requested=Number(list.transitionMs??300);
+  const ms=Number.isFinite(requested)?Math.min(10000,Math.max(0,requested)):300;
+  if(!current||!ms||!['fade','slide','swipe'].includes(effect)){
+    content.replaceChildren(media);
+    if(current?.tagName==='VIDEO')releaseOutputElement(current);
+    return;
+  }
+  // The outgoing video has already been muted and frozen. Keep that exact
+  // frame for this wipe only, including when the operator presses Next twice.
+  const run={id:++slideRun};
+  box.__slideTransition=run;
+  current.dataset.slideOutgoing='true';
+  content.prepend(media);
+  content.dataset.slideRun=String(run.id);
+  content.dataset.slideEffect=effect;
+  content.style.setProperty('--slide-ms',ms+'ms');
+  run.timer=setTimeout(()=>{
+    if(box.__slideTransition!==run)return;
+    clearSlideTransition(box);
+    if(run.deferBuffer&&box.isConnected)requestOutputRender();
+  },ms+20);
+}
+function freezeSlide(media){
+  if(media?.tagName!=='VIDEO')return;
+  media.muted=media.defaultMuted=true;
+  media.pause();
+  media.__showSlateTransportCleanup?.();
+  delete media.dataset.mediaRuntimeSignature;
+}
+// A slide change is a source change inside one layer, not a scene TAKE.
+// Keep the previous frame until its replacement can draw, but stop its
+// audio immediately. At most one muted standby decoder per playlist.
+function syncOutputSlide(box,layer){
+  const content=box.firstElementChild;
+  let current=content.firstElementChild;
+  const list=layer.slideList;
+  const hide=sequenceClock.hidden(list);
+  if(hide!==(box.style.display==='none')){
+    box.style.display=hide?'none':'';
+    lastMappedSurfaceKey='';
+  }
+  if(hide){
+    clearSlideBuffer(box);
+    clearSlideTransition(box);
+    freezeSlide(current);
+    return;
+  }
+  const animated=['fade','slide','swipe'].includes(list.transition)&&Number(list.transitionMs??300)>0;
+  const changed=box.__slideIndex!==undefined&&box.__slideIndex!==list.index;
+  if(!slideMatches(current,layer)||(changed&&animated)){
+    clearSlideTransition(box);
+    freezeSlide(current);
+    const media=bufferSlide(box,layer);
+    const ready=layer.type==='video'?media.readyState>=2:media.complete&&media.naturalWidth>0&&media.__decoded!==false;
+    if(!ready){
+      media.onload=media.onloadeddata=()=>{
+        if(box.isConnected&&box.__slideBuffer===media)requestOutputRender();
+      };
+      return;
+    }
+    media.onload=media.onloadeddata=null;
+    delete box.__slideBuffer;
+    media.style.objectPosition=PTCOMP.layerVisualStyle(layer).objectPosition;
+    if(layer.type==='image'){
+      media.alt=layer.name||'';
+      media.style.imageRendering=layer.imageSampling==='pixelated'?'pixelated':'auto';
+    }
+    transitionSlide(box,current,media,list);
+    current=media;
+    lastMappedSurfaceKey='';
+  }
+  box.__slideIndex=list.index;
+  if(layer.type==='video')bindOutputVideo(current,layer);
+  const nextIndex=sequenceClock.nextIndex(list);
+  const next=list.items?.[nextIndex];
+  const warm=(list.playing||list.waiting)&&sequenceClock.valid(next)&&
+    (!slideMatches(current,next)||(nextIndex!==list.index&&animated));
+  if(warm&&next.type==='video'&&box.__slideTransition&&content.querySelector('video[data-slide-outgoing]')){
+    box.__slideTransition.deferBuffer=true;
+  }else if(warm)bufferSlide(box,next);
+  else clearSlideBuffer(box);
+}
 function syncSceneMediaRuntime(providedLayers){
   const scene=S&&activeScene();
   const layers=providedLayers||((scene&&Array.isArray(scene.layers))?scene.layers.filter(layer=>layer&&layer.visible!==false):[]);
@@ -722,7 +934,22 @@ function syncSceneMediaRuntime(providedLayers){
   frame.querySelectorAll('.scene-layer[data-layer-id]').forEach(box=>{
     const layer=byId.get(String(box.dataset.layerId||''));
     if(!layer){silenceOutputMedia(box);return;}
-    if(layer.type==='video')bindOutputVideo(box.querySelector('video'),layer);
+    const video=box.querySelector('video:not([data-slide-outgoing])');
+    if(layer.slideList&&box.dataset.slideshow==='true'){
+      if(providedLayers)syncOutputSlide(box,layer);
+      else if(sequenceClock.hidden(layer.slideList)||box.__slideIndex!==layer.slideList.index)freezeSlide(video);
+      else if(slideMatches(video,layer))bindOutputVideo(video,layer);
+      else freezeSlide(video);
+      return;
+    }
+    // Between receiving a new state and rendering it, this box still owns
+    // the OLD source. Never apply the next video's clock or audio to it.
+    if(video&&video.hasAttribute('src')&&(layer.type!=='video'||!slideMatches(video,layer))){
+      video.muted=video.defaultMuted=true;
+      delete video.dataset.mediaRuntimeSignature;
+      return;
+    }
+    if(layer.type==='video')bindOutputVideo(video,layer);
     else if(layer.type==='window'||layer.type==='capture'){
       const video=box.querySelector('video');if(video)routeMediaAudio(video,layer,!!(S._outputRoute&&S._outputRoute.liveAudio===true));
     }else if(layer.type==='audio'){
@@ -732,14 +959,16 @@ function syncSceneMediaRuntime(providedLayers){
 }
 
 function silenceOutputMedia(root){
-  root.querySelectorAll('video,audio').forEach(media=>{media.muted=true;media.defaultMuted=true;});
+  clearSlideBuffer(root);
+  clearSlideTransition(root);
+  root.querySelectorAll('[data-slideshow]').forEach(box=>{clearSlideBuffer(box);clearSlideTransition(box);});
+  root.querySelectorAll('video,audio').forEach(media=>{
+    media.muted=true;media.defaultMuted=true;delete media.dataset.mediaRuntimeSignature;
+  });
 }
 function releaseOutputMedia(root){
-  root.querySelectorAll('video,audio').forEach(media=>{
-    if(typeof media.__showSlateTransportCleanup==='function')media.__showSlateTransportCleanup();
-    media.muted=true;media.defaultMuted=true;
-    try{media.pause();media.srcObject=null;media.removeAttribute('src');media.load();}catch(_){}
-  });
+  root.querySelectorAll('[data-slideshow]').forEach(box=>{clearSlideBuffer(box);clearSlideTransition(box);});
+  root.querySelectorAll('video,audio').forEach(releaseOutputElement);
 }
 function removeOutputNode(node){
   if(node.__showSlateRetireTimer)clearTimeout(node.__showSlateRetireTimer);
@@ -755,7 +984,7 @@ function renderScene(){
   const projection=sceneProjection(),projectionInactive=projectionIsInactive(projection);
   const layers=!projectionInactive&&(scene && Array.isArray(scene.layers)) ? scene.layers.filter(l=>l && l.visible!==false) : [];
   const key=(S._mediaBase||'')+'|'+JSON.stringify(layers.map(l=>({
-    id:l.id,type:l.type,name:l.name,src:l.src,inputId:l.inputId,sourceId:l.sourceId,sourceName:l.sourceName,
+    id:l.id,type:l.slideList?'slideshow':l.type,name:l.name,src:l.slideList?'':l.src,inputId:l.inputId,sourceId:l.sourceId,sourceName:l.sourceName,
     x:l.x,y:l.y,w:l.w,h:l.h,rotation:l.rotation,opacity:l.opacity,fit:l.fit,text:l.text,color:l.color,bg:l.bg,page:l.page,
     fillType:l.fillType,color2:l.color2,gradientAngle:l.gradientAngle,gradientCenterX:l.gradientCenterX,gradientCenterY:l.gradientCenterY,imageSampling:l.imageSampling,
     lockAspect:l.lockAspect,flipX:l.flipX,flipY:l.flipY,transformOrigin:l.transformOrigin,crop:l.crop,objectPositionX:l.objectPositionX,objectPositionY:l.objectPositionY,
@@ -772,7 +1001,7 @@ function renderScene(){
   // their own media until retirement; never borrow from an older fading frame.
   const reusableVideos=new Map(fadeMs===0&&oldFrames.length
     ? [...oldFrames.at(-1).querySelectorAll('.scene-layer[data-layer-id] video')]
-      .filter(video=>!video.srcObject)
+      .filter(video=>!video.srcObject&&!video.hasAttribute('data-slide-outgoing'))
       .map(video=>[video.closest('.scene-layer').dataset.layerId,video]) : []);
   const frame=document.createElement('div');
   frame.className='scene-frame';
@@ -782,7 +1011,16 @@ function renderScene(){
   if(fadeMs>0 && oldFrames.length){
     frame.style.opacity='0';
     frame.style.transition=`opacity ${fadeMs}ms ease`;
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{ if(frame.parentElement===root&&root.lastElementChild===frame)frame.style.opacity='1'; }));
+    let revealFrame,revealTimer;
+    const reveal=()=>{
+      cancelAnimationFrame(revealFrame);
+      clearTimeout(revealTimer);
+      if(frame.parentElement!==root||root.lastElementChild!==frame||frame.style.opacity==='1')return;
+      frame.style.opacity='1';
+      if(mappedRuntimeNodes.size)requestOutputRender();
+    };
+    revealFrame=requestAnimationFrame(()=>{revealFrame=requestAnimationFrame(reveal);});
+    revealTimer=setTimeout(reveal,40);
     oldFrames.forEach(f=>{
       silenceOutputMedia(f);
       f.style.transition=`opacity ${fadeMs}ms ease`;
@@ -796,6 +1034,7 @@ function renderScene(){
     const d=document.createElement('div');
     d.className='scene-layer fit-'+(layer.fit||'cover');
     d.dataset.layerId=String(layer.id||'');
+    if(layer.slideList)d.dataset.slideshow='true';
     d.style.left=pct(layer.x,0)+'%';
     d.style.top=pct(layer.y,0)+'%';
     d.style.width=Math.max(1,pct(layer.w,100))+'%';
@@ -914,6 +1153,9 @@ if (IS_ELECTRON){
 
 function render(frameNow){
   requestAnimationFrame(render);
+  renderFrame(frameNow);
+}
+function renderFrame(frameNow){
   const frameTime=Number(frameNow)||performance.now();
   const now = Date.now();
   const d = new Date();

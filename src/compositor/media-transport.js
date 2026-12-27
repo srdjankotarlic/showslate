@@ -26,12 +26,20 @@
 
   function play(element) {
     const request = element.play();
-    if (request && request.catch) request.catch(() => { element.dataset.playBlocked = 'true'; });
+    if (request && request.catch) request.catch(error => {
+      if (error?.name !== 'AbortError' && element.dataset.playbackState === 'playing') element.dataset.playBlocked = 'true';
+    });
   }
 
   function bind(element, rawLayer = {}, options = {}) {
     if (!element || !compositor) return () => {};
     const layer = compositor.normalizeLayer(rawLayer);
+    // Controller ticks update slideList in place. Keep the decoder tied to
+    // the cue it was bound to until the next explicit bind.
+    const list = layer.slideList && { ...layer.slideList };
+    const sequence = list && globalThis.ShowSlateSequence;
+    const cueEnd = sequence ? sequence.deadline(list) : Infinity;
+    const clock = sequence ? sequence.now : Date.now;
     const signature = JSON.stringify([element.getAttribute ? element.getAttribute('src') : element.src,
       layer.id, layer.playbackState, layer.playbackPosition, layer.playbackUpdatedAt,
       layer.playbackRate, layer.inPoint, layer.outPoint, layer.endBehavior]);
@@ -57,7 +65,7 @@
       try { Promise.resolve(element.setSinkId(sinkId)).catch(() => {}); } catch (_) {}
     }
 
-    function resolved(now = Date.now()) {
+    function resolved(now = clock()) {
       return compositor.resolveMediaPlayback(layer, now, mediaDuration(element));
     }
 
@@ -66,10 +74,20 @@
       if (typeof options.onState === 'function') options.onState(state, element);
     }
 
+    function holdCue() {
+      element.pause();
+      mark('paused');
+    }
+
     function apply() {
+      if (clock() >= cueEnd) { holdCue(); return; }
       const runtime = resolved();
       element.playbackRate = runtime.playbackRate;
-      seek(element, runtime.position);
+      // Keep the standby decoder's first frame if launched within one 60 Hz
+      // refresh. Even a millisecond seek can blank a ready frame on Windows.
+      const warmStart = sequence && runtime.state === 'playing' && element.readyState >= 2 &&
+        element.currentTime === 0 && runtime.position < 1/60;
+      if (!warmStart) seek(element, runtime.position);
       if (runtime.state === 'playing') {
         mark('playing');
         play(element);
@@ -83,6 +101,18 @@
       if (settling || layer.playbackState !== 'playing') return;
       const bounds = compositor.mediaPlaybackBounds(layer, mediaDuration(element));
       if (!(bounds.end > bounds.start) || finite(element.currentTime) < bounds.end - 0.001) return;
+      if (sequence && Number.isFinite(cueEnd)) {
+        // A list decides when to change items. Never seek to frame zero on
+        // the final pass of a clip, including an exact multiple of its length.
+        const at = clock();
+        const elapsed = sequence.elapsed(list, at);
+        const pass = Math.max(0, Math.round((elapsed - element.currentTime) / bounds.duration));
+        const cue = list.items[list.index];
+        if (at >= cueEnd || (pass + 1) * bounds.duration >= cue.seconds - 0.001) {
+          holdCue();
+          return;
+        }
+      }
       settling = true;
       if (layer.endBehavior === 'loop') {
         seek(element, bounds.start);
@@ -109,6 +139,12 @@
     listen('durationchange', apply, { once: true });
     listen('timeupdate', atOut);
     listen('ended', atOut);
+    if (Number.isFinite(cueEnd)) {
+      // A trimmed cue may end between decoded frames. Do not let its audio
+      // survive while the desk or the IPC channel catches up.
+      const timer = setTimeout(holdCue, Math.max(0, Math.ceil(cueEnd - clock())));
+      cleanups.push(() => clearTimeout(timer));
+    }
     // timeupdate may be hundreds of milliseconds apart. Check each decoded
     // frame too so a trimmed OUT point does not wait for the next coarse event.
     if (typeof element.requestVideoFrameCallback === 'function' && layer.playbackState === 'playing') {

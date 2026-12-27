@@ -63,6 +63,14 @@ app.whenReady().then(async () => {
   await win.loadFile(path.join(root, 'controller.html'));
   for (let tries = 0; tries < 100 && !await evaluate('return showAutosaveReady===true;'); tries++) await pause(50);
   check('CONTROLLER_RELIABILITY_INITIALIZED_OK', await evaluate('return showAutosaveReady===true;'));
+  if(process.env.SHOWSLATE_SLIDE_SHOTS){
+    for(const [width,height] of [[1440,900],[1024,700],[900,600]]){
+      win.setContentSize(width,height);
+      await pause(300);
+      fs.writeFileSync(path.join(process.env.SHOWSLATE_SLIDE_SHOTS,'studio-'+width+'.png'), (await win.webContents.capturePage()).toPNG());
+    }
+    win.setContentSize(1280,800);
+  }
   const cueDuration = await evaluate(`
     const before=cues.length;
     $('cueDur').value='1::30';addCue();
@@ -208,15 +216,174 @@ app.whenReady().then(async () => {
   check('CONTROLLER_LIVE_CUE_CANNOT_BE_DELETED_OK', rundownDelete.liveDeleteDisabled && rundownDelete.liveKept, rundownDelete);
   check('CONTROLLER_DELETE_ABOVE_LIVE_KEEPS_LIVE_CUE_OK', rundownDelete.live==='d3' && rundownDelete.programLive==='d3' && rundownDelete.next==='d4' && rundownDelete.count===3, rundownDelete);
   check('CONTROLLER_RELIABILITY_WINDOW_HIDDEN_OK', !win.isVisible());
+  const fixtureMedia=fs.readFileSync(path.join(__dirname,'fixtures/lower-third/opaque-h264.mp4')).toString('base64');
+  const fixtureImage=fs.readFileSync(path.join(__dirname,'fixtures/lower-third/opaque-static.jpg')).toString('base64');
+  const sequence=await evaluate(`
+    S.studioDirect=false;
+    S.scenes=[{id:'qa-slides',name:'QA',layers:[]}];S.activeSceneId='qa-slides';
+    ensureScenes();programState=outputSnapshot(S);
+    $('newSequence').click();
+
+    const original=importLocalMediaFile;
+    try{
+      importLocalMediaFile=async file=>({ok:true,src:URL.createObjectURL(file),bytes:file.size,mime:file.type,storage:'session',portable:true});
+      const imageFile=name=>new File([Uint8Array.from(atob('${fixtureImage}'),ch=>ch.charCodeAt(0))],name,{type:'image/jpeg'});
+      const clipFile=new File([Uint8Array.from(atob('${fixtureMedia}'),ch=>ch.charCodeAt(0))],'Video.mp4',{type:'video/mp4'});
+      await $('slideFiles').onchange({target:{files:[imageFile('Title 2.png'),clipFile,imageFile('Title 1.png')]}});
+      $('slideSort').click();
+      $('slideDefault').value='0.5';$('slideApply').click();$('slideSave').click();
+      const preview=selectedLayer();
+      const safe=activeScene(programState).layers.length===0&&preview.slideList.items[0].name==='Title 1.png';
+      takeLiveModeClip();
+      const layer=activeScene(programState).layers[0];
+      const playing=layer.slideList.playing;
+      const waited=Date.now();
+      while(layer.slideList.index===0&&Date.now()-waited<1800)await new Promise(resolve=>setTimeout(resolve,20));
+      const automatic=layer.slideList.index===1;
+      const saved=JSON.stringify(collectShowDocument()).includes('Video.mp4');
+
+
+      const item=layer.slideList.items[2];
+      const videoDuration=item?.type==='video'&&item.seconds===item.sourceDuration&&item.sourceDuration>0;
+      setConferenceLiveMode(true);
+      $('slideTransport').querySelector('[data-slide=next]').click();
+      const onAir=activeScene(programState).layers[0];
+      const switched=onAir.type==='video'&&onAir.slideList.index===2;
+      $('slideTransport').querySelector('[data-slide=pause]').click();
+      const paused=!onAir.slideList.playing&&onAir.playbackState==='paused';
+      const videoStart=Date.now();
+      while(!document.querySelector('#pgScene video')?.videoWidth&&Date.now()-videoStart<4000)await new Promise(resolve=>setTimeout(resolve,25));
+      const decoded=!!document.querySelector('#pgScene video')?.videoWidth;
+
+
+      $('slideTransport').querySelector('[data-slide=restart]').click();
+      const restarted=onAir.slideList.index===0&&onAir.slideList.playing;
+      setConferenceLiveMode(false);
+      renderInspector();
+      return {safe,playing,automatic,saved,decoded,videoDuration,switched,paused,restarted,preview:preview.slideList.index,edit:!$('editSequence').hidden};
+    }finally{importLocalMediaFile=original;}
+  `);
+  check('SLIDESHOW_EDITOR_TAKE_PREVIEW_ISOLATION_OK',sequence.safe&&sequence.playing&&sequence.preview===0&&sequence.edit,sequence);
+  check('SLIDESHOW_H264_METADATA_LIVE_NEXT_PAUSE_RESTART_OK',sequence.videoDuration&&sequence.switched&&sequence.paused&&sequence.restarted,sequence);
+  check('SLIDESHOW_AUTO_CLOCK_SAVE_DECODE_OK',sequence.automatic&&sequence.saved&&sequence.decoded,sequence);
+  if(process.env.SHOWSLATE_SLIDE_SHOTS){
+    await evaluate("$('editSequence').click();");
+    for(const [w,h] of [[1440,900],[1024,700],[900,600]]){
+      win.setContentSize(w,h);
+      await pause(250);
+      fs.writeFileSync(path.join(process.env.SHOWSLATE_SLIDE_SHOTS,'slides-'+w+'.png'),(await win.webContents.capturePage()).toPNG());
+    }
+    await evaluate("$('slideClose').click();");
+  }
+  const operator=await evaluate(`
+    S.studioDirect=false;
+    setProgramBlackout(true); takePreview('cut');
+    const blackAfterTake=programState.blackout;
+    setProgramBlackout(false);
+    const preview=selectedLayer();
+    const live=findProgramLayer(preview);
+    ShowSlateSequence.command(live,'next');
+    const same=layerProgramInfo(preview).key;
+    preview.slideList.items[0].seconds+=2;
+    const changed=layerProgramInfo(preview).key;
+    preview.slideList.items[0].seconds-=2;
+    S.studioDirect=true;
+    const before=JSON.stringify(live.slideList);
+    adjust(10);
+    const timer=before===JSON.stringify(findProgramLayer(preview).slideList);
+    selectedLayer().x=4; sceneDirty();
+    const edit=before===JSON.stringify(findProgramLayer(preview).slideList)&&findProgramLayer(preview).x===4;
+    S.studioDirect=false;
+    S.running=false; const rem=S.remMs;
+    const key=(key,opts={},target=document.body)=>target.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...opts}));
+    key('ArrowRight');
+    const arrowSafe=S.remMs===rem&&selectedLayer().x>4;
+    const x=selectedLayer().x; $('sourceOverlay').classList.add('open'); key('ArrowRight'); $('sourceOverlay').classList.remove('open');
+    const modalSafe=x===selectedLayer().x;
+    key('b',{ctrlKey:true});
+    const modifierSafe=!programState.blackout;
+    setProgramBlackout(false);key('b');key('b',{repeat:true});
+    const heldBlack=programState.blackout;
+    setProgramBlackout(false);
+    return {blackAfterTake,same,changed,timer,edit,arrowSafe,modalSafe,modifierSafe,heldBlack};
+  `);
+  check('STUDIO_BLACK_PERSISTS_DURING_CUT_OK',operator.blackAfterTake,operator);
+  check('STUDIO_DISTINGUISHES_PLAYBACK_FROM_EDITS_OK',operator.same==='live'&&operator.changed==='changed',operator);
+  check('STUDIO_DIRECT_TIMER_AND_LAYOUT_KEEP_PLAYLIST_OK',operator.timer&&operator.edit,operator);
+  check('STUDIO_ARROW_HAS_SINGLE_TARGET_OK',operator.arrowSafe,operator);
+  check('STUDIO_OVERLAY_BLOCKS_LAYER_CHANGES_OK',operator.modalSafe,operator);
+  check('STUDIO_BLACK_SHORTCUT_MODIFIERS_AND_REPEAT_OK',operator.modifierSafe&&operator.heldBlack,operator);
+  const slideMonitor=await evaluate(`
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    const preview=selectedLayer();
+    const image={type:'image',src:'data:image/jpeg;base64,${fixtureImage}',seconds:.3};
+    const video={type:'video',src:'data:video/mp4;base64,${fixtureMedia}',sourceDuration:1,seconds:5};
+    preview.slideList={items:[image,video],repeat:true,mode:'manual',transition:'fade',transitionMs:400};
+    preview.muted=true;preview.videoAudioConfigured=true;
+    ShowSlateSequence.start(preview,ShowSlateSequence.now(),false);
+    takePreview('cut');
+    const pg=$('pgScene'),pv=$('pvScene');
+    const show=()=>renderStage('pg',programState,Date.now());
+    const layer=findProgramLayer(preview);
+    // TAKE invalidates both scene keys. Paint both before recording the
+    // starting selection, or the first RAF can replace a pre-TAKE node
+    // during the transition, depending on how fast the Program JPEG decodes.
+    renderStage('pv',S,Date.now());
+    show();
+    await Promise.all([pv.querySelector('img').decode(),pg.querySelector('img').decode()]);
+    const selection=pv.querySelector('.pv-scene-selection');
+    ShowSlateSequence.command(layer,'next');
+    show();
+    const decoder=pg.querySelector('video');
+    const limit=Date.now()+3000;
+    while(!decoder.getAnimations().length&&Date.now()<limit)await wait(15);
+    const transition=decoder.getAnimations()[0];
+    const during=pg.querySelectorAll('video').length===1&&!!pg.querySelector('canvas[data-monitor-still]')&&
+      transition?.effect.getTiming().duration===400&&!decoder.paused;
+    ShowSlateSequence.command(layer,'prev');
+    show();
+    const returned=pg.querySelector('img');
+    await returned.decode();
+    const retired=!decoder.isConnected&&decoder.paused&&!decoder.__showSlateTransportCleanup&&decoder.getAttribute('src')===null;
+    const frozen=pg.querySelectorAll('canvas[data-monitor-still]').length===1&&!pg.querySelector('video');
+    await wait(550);
+    const done=!pg.querySelector('canvas[data-monitor-still]')&&!returned.getAnimations().length;
+    const sameSelection=!!selection&&selection===pv.querySelector('.pv-scene-selection');
+    const sameLayer=selection?.dataset.layerId===preview.id&&selectedLayerId===preview.id;
+    const noPreviewEffect=!pv.querySelector('canvas[data-monitor-still]');
+    const safe=sameSelection&&sameLayer&&noPreviewEffect;
+    return {during,retired,frozen,done,safe,sameSelection,sameLayer,noPreviewEffect};
+  `);
+  check('STUDIO_MONITOR_TRANSITION_KEEPS_ONE_VIDEO_AND_SELECTION_OK',slideMonitor.during&&slideMonitor.safe,slideMonitor);
+  check('STUDIO_MONITOR_TRANSITION_FREEZES_PIXELS_AND_RETIRES_DECODER_OK',slideMonitor.retired&&slideMonitor.frozen&&slideMonitor.done,slideMonitor);
+  const clockCase=await evaluate(`
+    cues=migrateCues([1,2,3].map(id=>({id:'t'+id,name:'Cue '+id,durationMs:60000})));
+    currentCue=-1;S.soundZero=false;S.goAutoStart=true;autoNext=true;
+    goLiveWithCue(0,{autostart:true});
+    S.endAt=Date.now()-100;
+    checkRundownClock(Date.now());
+    goNext();
+    await new Promise(resolve=>setTimeout(resolve,950));
+    const manual=currentCue;
+    S.endAt=Date.now()-100;checkRundownClock(Date.now());
+    await new Promise(resolve=>setTimeout(resolve,950));
+    const automatic=currentCue;
+    currentCue=-1;autoNext=false;S.running=false;setConferenceLiveMode(true);
+    const press=detail=>$('liveModeCueGo').dispatchEvent(new MouseEvent('click',{detail,bubbles:true}));
+    press(1);press(2);
+    return {manual,automatic,double:currentCue};
+  `);
+  check('STUDIO_MANUAL_GO_CANCELS_PENDING_AUTO_NEXT_OK',clockCase.manual===1&&clockCase.automatic===2,clockCase);
+  check('STUDIO_DOUBLE_CLICK_GO_MOVES_ONCE_OK',clockCase.double===0,clockCase);
   await evaluate('showAutosaveReady=false;clearTimeout(showAutosaveTimer);clearScheduledLowerThirdAuto();');
   if (failures.length) throw new Error(failures.join(', '));
   console.log(`CONTROLLER_RELIABILITY_RENDERER_TESTS_OK count=${checks}`);
   win.destroy();
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.quit();
 }).catch(error => {
   console.error(error && error.stack || error);
   if (win && !win.isDestroyed()) win.destroy();
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.exit(1);
 });

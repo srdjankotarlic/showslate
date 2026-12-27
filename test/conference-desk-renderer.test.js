@@ -83,6 +83,8 @@ ipcMain.on('close-output', () => {});
 ipcMain.on('set-output-configs', () => {});
 ipcMain.on('ctl-on-top', () => {});
 ipcMain.on('fit-window', () => {});
+ipcMain.handle('show-document-status',()=>({ok:true,path:''}));
+ipcMain.handle('recording-settings',()=>({directory:'',includeAudio:false}));
 ipcMain.handle('displays', displayRows);
 ipcMain.handle('output-open', () => !!output);
 ipcMain.handle('output-configs', () => []);
@@ -329,12 +331,12 @@ app.whenReady().then(async () => {
   console.log(`CONFERENCE_DESK_RENDERER_TESTS_OK count=${checks}`);
   controller.destroy();
   output.destroy();
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.quit();
 }).catch(error => {
   console.error(error && error.stack || error);
   try { if (controller && !controller.isDestroyed()) controller.destroy(); } catch (_) {}
   try { if (output && !output.isDestroyed()) output.destroy(); } catch (_) {}
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.exit(1);
 });

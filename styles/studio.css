@@ -1,0 +1,288 @@
+/* ShowSlate Studio. Operator metadata stays outside both rendered canvases. */
+:root {
+  --desk-font:"Bahnschrift","Segoe UI",sans-serif;
+  --desk-copy:"Segoe UI Variable Text","Segoe UI",sans-serif;
+  --pro-radius-lg:4px;
+  --desk-preview:#62db92;
+  --desk-program:#ff6462;
+  --desk-action:#efb654;
+  --pro-bg:#101113;
+  --pro-chrome:#202124;
+  --pro-surface-1:#202124;
+  --pro-surface-2:#2b2e32;
+  --pro-surface-3:#383c41;
+  --pro-line:#393d42;
+  --pro-line-strong:#50555c;
+  --pro-text-2:#c7d0dc;
+  --pro-text-3:#9caabd;
+  --pro-radius:3px;
+  --pro-radius-sm:3px;
+  --pro-shadow-window:0 18px 60px #0006;
+}
+body {font-family:var(--desk-copy)!important}
+#app-shell .main.operator-workspace,#app-shell .primary-sidebar,#app-shell .utility-column {transition:none}
+#app-shell .topbar {background:#1d1f22!important;border-color:#393d42!important}
+#app-shell .topbar .brand {gap:8px!important}
+#app-shell .brand .probadge {color:#a0aec1;font-size:9px;letter-spacing:.11em}
+#app-shell .topbar #btnShowFileMenu {display:inline-flex!important;color:#e0e6ee!important}
+#app-shell .topbar #btnConferenceLive {border:1px solid #565c63!important;background:#303337!important;color:#edf2fa!important}
+#app-shell .topbar #btnConferenceLive.active {border-color:#788ba2!important}
+#app-shell button:not(:disabled):focus-visible {outline:2px solid #e7f2ff!important;outline-offset:-3px}
+#app-shell button:not(:disabled):hover {filter:brightness(1.1)}
+#app-shell .topbar #btnOpenOut,#app-shell #btnAddSource,#app-shell #btnCueNew {
+  border-color:#597589!important;background:#405c71!important;color:white!important;box-shadow:none!important;
+}
+#app-shell .studio-switcher #btnTake,#app-shell #liveModeTakeScene,#app-shell #liveModeTakeClip {
+  background:#efb654!important;border:1px solid #f5c87b!important;color:#211b0d!important;
+  font-weight:620!important;text-shadow:none!important;letter-spacing:.035em!important;box-shadow:none!important
+}
+#app-shell .studio-switcher #btnGo,#app-shell #liveModeCueGo {
+  background:#2d3733!important;color:#a3ebbd!important;border:1px solid #50685b!important;font-weight:700!important
+}
+#app-shell #btnFadeBlack,#app-shell #liveModeBlack {background:#0b0e13!important;border-color:#535f70!important;color:#f5f8fd!important;box-shadow:none!important}
+#app-shell #btnFadeBlack.on,#app-shell #liveModeBlack.on {background:#ffb863!important;border-color:#ffcd92!important;color:#171308!important}
+#app-shell .studio-switcher button,#app-shell .compositor-head button {border-radius:3px!important}
+#app-shell #studio {
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-template-rows:28px minmax(0,1fr)!important;column-gap:8px!important;row-gap:0!important;
+  grid-auto-flow:row;align-items:stretch!important;overflow:hidden
+}
+#app-shell #studio .studio-monitor {grid-row:2!important; min-height:0!important; height:100%!important; border-radius:0 0 2px 2px!important;border-width:1px!important}
+#app-shell #studio .studio-preview {grid-column:1!important;border-color:#426653!important}
+#app-shell #studio .studio-program {grid-column:2!important;border-color:#814745!important}
+#app-shell .studio-tally {
+  display:flex;grid-row:1;gap:10px;align-items:center;min-width:0;padding:0 10px;
+  font-size:12px;line-height:1;font-weight:600;border-radius:3px 5px 0 0;background:#23362c;
+  border:1px solid #426653;border-bottom:none;color:#e9eff7;--signal:var(--desk-preview)
+}
+#previewTally {grid-column:1}
+#app-shell #programTally {grid-column:2;background:#3c2628;border-color:#814745;--signal:var(--desk-program)}
+#app-shell .studio-tally b {font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--signal);white-space:nowrap}
+#app-shell .studio-tally b:before {content:"";display:inline-block;border-radius:1px;background:currentColor;width:9px;height:9px;margin-right:7px}
+#app-shell .studio-tally span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app-shell .studio-tally small {margin-left:auto;color:#c5cfd8;font-size:10px;letter-spacing:.055em;font-weight:650;white-space:nowrap}
+#app-shell .studio-tally:is(.is-black,.is-direct) small {color:#ffcd82}
+#app-shell #programTally.is-black {background:#11141a;border-color:#eeae55;--signal:#ffbf64}
+#app-shell #programTally.is-black~.studio-program {border-color:#eeae55!important}
+body.compact:not(.compositor-open):not(.conference-live-mode) #app-shell #studio.simple #previewTally {display:none}
+body.compact:not(.compositor-open):not(.conference-live-mode) #app-shell #studio.simple :is(#programTally,.studio-program) {grid-column:1/-1!important}
+#app-shell .compositor-workspace {background:#1b1d20}
+#app-shell .compositor-audio {grid-column:4!important;grid-row:1!important}
+#app-shell .compositor-layers,#app-shell .compositor-audio,#app-shell .primary-sidebar {background:#1e2023!important}
+#app-shell .compositor-head,#app-shell .compositor-inspector {background:#27292c!important}
+#app-shell #studioSequence {height:32px!important;white-space:nowrap;font-size:12px!important;font-weight:600!important;color:#f2f3f5!important;background:#33373b!important;border:1px solid #525961!important}
+#app-shell .compositor-pane-head strong,#app-shell .sidebar-view-tabs button {font-size:11px!important;letter-spacing:.055em}
+#app-shell .compositor-pane-head span,#app-shell .layer-program-copy span,#app-shell #layerProgramStatus,#app-shell .audio-mixer-advanced summary {font-size:10px!important}
+#app-shell .audio-route-note,#app-shell .audio-mixer-empty,#app-shell .audio-monitor-warning {font-size:11px!important;line-height:1.45;color:#acb9c9}
+#app-shell .audio-route-field span {font-size:10px!important}
+#app-shell .sidebar-view-tabs button.active {background:#35393e!important;box-shadow:inset 0 -2px #efb654!important}
+#app-shell .layer-program-chip.live,#app-shell .layer-program-status.live {color:#ffb7bc!important;background:#4a252f!important;border-color:#844651!important}
+#app-shell .layer-program-chip.preview,#app-shell .layer-program-status.preview {color:#8ce8d6!important;background:#193432!important;border-color:#345851!important}
+#app-shell .studio-launch {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:18px 0;width:100%}
+#app-shell .studio-launch strong {grid-column:1/-1;font-size:13px;line-height:21px;font-weight:600;color:#d5dfe9}
+#app-shell .studio-launch button {
+  display:flex!important;flex-direction:column;align-items:center;justify-content:center;
+  font-size:12px!important;gap:9px;height:78px!important;min-width:0;
+  color:#dbe5f3!important;background:#292d31!important;border-color:#474b4f!important;
+}
+#app-shell .studio-launch svg {height:22px;width:22px;stroke:#c3d3e0;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#app-shell .studio-launch button:hover{border-color:#82bafe!important}
+#app-shell #liveModeWorkspace {grid-template-rows:50px 36px minmax(0,1fr) 56px;border-radius:3px}
+body.conference-live-mode #app-shell.shell-layout .operator-main {grid-template-rows:clamp(170px,39%,460px) minmax(0,1fr)!important}
+#app-shell .live-mode-toolbar,#app-shell .live-mode-dock {background:#242629;gap:8px;padding-inline:9px}
+#app-shell .live-mode-toolbar .live-mode-identity {flex:0 1 250px;min-width:144px}
+#app-shell .live-mode-kicker {display:none}
+#app-shell .live-mode-composition {width:100%;min-width:0}
+#app-shell .live-mode-composition>span {font-size:9px;background:#242629;top:-6px}
+#app-shell #liveModeComposition {width:100%;text-overflow:ellipsis;font-size:12px}
+#app-shell .live-mode-segment {border-radius:3px;background:#10151c;gap:2px}
+#app-shell .live-mode-segment button {font-size:10px!important;height:28px!important;border-radius:3px!important;letter-spacing:.03em!important;color:#b9c4d3!important}
+#app-shell .live-mode-segment button.active {background:#405c71!important;border-color:#507ca2!important;color:#deefff!important}
+#app-shell .live-mode-segment #liveModePreviewFirst.active,#app-shell .live-mode-segment #liveModeTargetPreview.active {background:#254331!important;border-color:#49815f!important;color:#adeac2!important}
+#app-shell .live-mode-segment #liveModeTargetProgram.active {background:#532634!important;border-color:#995361!important;color:#ffa5b1!important}
+#app-shell .live-mode-segment button.direct-active {background:#60401d!important;border-color:#c58e42!important;color:#ffda98!important}
+#app-shell .live-mode-safety {font-size:11px;color:#b0bdcd}
+#app-shell .live-mode-safety.direct {color:#ffcf82}
+#app-shell #deckSequence {margin-left:auto;color:#e2e5ea!important;border-color:#525961!important;background:#33373b!important}
+#app-shell #liveModeBlack {min-width:85px}
+#app-shell .live-mode-rundown-strip {grid-template-columns:auto minmax(50px,1fr) auto minmax(50px,1fr) auto 76px 110px;background:#191b1e;padding-inline:10px;gap:8px}
+#app-shell .live-mode-rundown-strip strong {font-size:12px;font-weight:600}
+#app-shell .live-mode-cue-label {font-size:9px;letter-spacing:.08em;border-radius:3px}
+#app-shell .live-mode-cue-label.live {color:#ffb7bd;background:#45252d;border-color:#844651}
+#app-shell #liveCueTime {font:600 16px/1 Consolas,monospace;min-width:65px;color:#e2e8f0;text-align:right;padding-right:6px}
+#app-shell #liveCueTime.urgent {color:#ffb765}
+#app-shell .live-mode-rundown-strip button,#app-shell .live-mode-navigation button {height:27px!important;font-size:10px!important}
+#app-shell .live-mode-deck-scroll {background:#131416;scrollbar-gutter:auto}
+#app-shell .live-mode-deck {column-gap:5px;row-gap:2px;padding:6px;grid-template-rows:48px;grid-auto-rows:clamp(106px,14.8vh,126px);grid-template-columns:78px repeat(var(--live-scene-count),minmax(var(--live-clip-width),1fr));min-width:calc(90px + var(--live-scene-count) * (var(--live-clip-width) + 5px))}
+#app-shell .live-mode-corner,#app-shell .live-mode-scene-head,#app-shell .live-mode-layer-head,#app-shell .live-mode-cell {border-radius:3px;border-color:#46494d;background:#26282b}
+#app-shell .live-mode-scene-head {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:100%;align-items:center}
+#app-shell .live-mode-scene-button {grid-row:1;grid-column:1;height:100%!important;display:flex!important;flex-direction:column;gap:2px;align-items:flex-start;justify-content:center;background:transparent!important}
+#app-shell .live-mode-scene-button strong {font-size:12px;font-weight:650;max-width:100%}
+#app-shell .live-mode-scene-button span {font-size:9px;letter-spacing:.05em;max-width:100%}
+#app-shell .live-mode-scene-take {grid-row:1;grid-column:2;background:#373b40!important;border-left:1px solid #50545a!important;height:100%!important;color:#dce7f4!important;padding:0 10px!important;font-size:10px!important}
+#app-shell .live-mode-scene-take:hover {background:#3c5e86!important}
+#app-shell .live-mode-layer-head strong {font-size:11px}
+#app-shell .live-mode-layer-head span,#app-shell .live-mode-corner span {font-size:10px}
+#app-shell .live-mode-clip>strong,#app-shell .live-mode-clip-type {background:#33363b;font-size:12px}
+#app-shell .live-mode-clip-type {font-size:10px;letter-spacing:.04em}
+#app-shell .live-mode-cell.empty {background:#1a1b1e;border:1px dashed #393c40}
+#app-shell #liveModeDeck .is-preview {border-color:var(--desk-preview);box-shadow:inset 0 0 0 1px var(--desk-preview);background:#24382b}
+#app-shell #liveModeDeck .is-live {border-color:var(--desk-program);box-shadow:inset 0 0 0 1px var(--desk-program);background:#402628}
+#app-shell #liveModeDeck .is-live.is-preview {border-color:var(--desk-program);box-shadow:inset 0 0 0 1px var(--desk-program),inset 4px 0 var(--desk-preview)}
+#app-shell #liveModeDeck .is-preview .live-mode-clip>:is(strong,.live-mode-clip-type) {background:#255236;color:#d6fff4}
+#app-shell #liveModeDeck .is-live .live-mode-clip>:is(strong,.live-mode-clip-type) {background:#793535;color:#fff4f5}
+#app-shell #liveModeDeck .is-live.is-preview .live-mode-clip>strong {box-shadow:inset 4px 0 var(--desk-preview)}
+#app-shell .live-mode-cell {padding:1px}
+#app-shell .live-mode-cell:focus-within {outline:0}
+#app-shell .live-mode-cell:hover {border-color:#829dc0}
+#app-shell .live-mode-selection span {font-size:9px!important}
+#app-shell .live-mode-selection strong {font-size:13px}
+#app-shell .live-mode-selection small {font-size:10px}
+#app-shell .live-mode-clock {font-size:11px}
+#app-shell .live-mode-dock {grid-template-columns:minmax(135px,1fr) auto auto auto minmax(108px,.29fr) minmax(96px,.24fr)}
+#app-shell .live-mode-dock:has(#slideTransport:not([hidden])) #slideTransport {grid-column:span 2}
+@media(max-width:1200px){
+  #app-shell .live-mode-dock {grid-template-columns:minmax(118px,1fr) auto auto 105px 94px}
+  #app-shell .live-mode-selection span {display:none}
+  #app-shell .live-mode-selection {grid-template-columns:minmax(0,1fr)}
+  #app-shell .live-mode-segment button {padding-inline:6px!important}
+  #app-shell .live-mode-toolbar .live-mode-identity {flex:1 1 170px;min-width:115px}
+  #app-shell .live-mode-transport-target {grid-template-columns:repeat(3,auto)!important}
+  #app-shell .live-mode-clock {font-size:10px}
+}
+@media(max-width:1030px){
+  #app-shell .topbar #btnShowFileMenu {padding-inline:6px!important}
+  #app-shell .compositor-scene-select {min-width:90px;flex-shrink:1}
+  #app-shell .compositor-head button {padding-inline:7px!important}
+  #app-shell .live-mode-toolbar,#app-shell .live-mode-dock {gap:5px;padding-inline:5px}
+  #app-shell .live-mode-segment button {font-size:9px!important;padding-inline:5px!important}
+  #app-shell .live-mode-toolbar>.live-mode-segment {grid-template-columns:auto auto}
+  #app-shell #liveModeBlack {min-width:67px}
+  #app-shell .live-mode-dock button:not([data-live-command]),#app-shell .live-mode-toolbar>button{font-size:11px!important;padding-inline:7px!important}
+  #app-shell .live-mode-deck {--live-clip-width:150px}
+  #app-shell .studio-launch button {height:60px!important;font-size:11px!important;gap:4px}
+  #app-shell .sidebar-view-tabs button {font-size:9px!important}
+}
+@media(max-height:730px){
+  body.conference-live-mode #app-shell.shell-layout .operator-main {grid-template-rows:clamp(145px,33%,220px) minmax(0,1fr)!important}
+  #app-shell #liveModeWorkspace {grid-template-rows:44px 33px minmax(0,1fr) 48px}
+  #app-shell .live-mode-deck {grid-auto-rows:102px;grid-template-rows:48px}
+  #app-shell #studio {grid-template-rows:24px minmax(0,1fr)!important}
+  #app-shell .studio-launch {padding:6px 0;gap:5px}
+}
+
+body #app-shell #setupWrap,body #app-shell .drawer-scrim {transition:none!important}
+#app-shell #liveModeDeck .live-mode-clip > strong {display:block;line-height:26px;text-overflow:ellipsis}
+@media(max-width:1030px){#app-shell #liveModeDeck .live-mode-clip > strong{font-size:11px;padding-inline:5px}}
+
+body #app-shell.shell-layout #primarySidebar,body #app-shell.shell-layout #utilitySidebar {transition:none!important}
+#app-shell .live-mode-rundown-strip:has(#followPanic:not([hidden])) {grid-template-columns:auto minmax(24px,1fr) auto minmax(24px,1fr) auto auto 70px 100px}
+#app-shell #followPanic[hidden] {display:none!important}
+#app-shell #followPanic:not([hidden]),#app-shell #liveModeFollow.armed {color:#ffd083!important;background:#422f18!important;border:1px solid #9a6c32!important}
+#app-shell #followPanic {min-width:145px;font-variant-numeric:tabular-nums}
+#app-shell #liveModeFollow {white-space:nowrap}
+#app-shell .follow-badge {position:absolute;pointer-events:none;top:6px;left:6px;z-index:2;background:#192433ee;color:#ffd08b;border:1px solid #805d33;border-radius:4px;padding:2px 5px;font-size:10px;font-weight:650}
+#app-shell .follow-badge.running {background:#edbc70;color:#211506}
+#followEditor {margin:auto;width:min(494px,94vw);max-height:94vh;overflow:auto;border:1px solid #465266;border-radius:4px;padding:0;background:#212326;color:#ebeff7;box-shadow:0 18px 72px #0009}
+#followEditor::backdrop {background:#050911ba}
+#followEditor header,#followEditor footer {display:flex;gap:10px;align-items:center;padding:15px 18px;background:#2a2c30}
+#followEditor h2 {margin:0;font-size:19px}
+#followEditor header span {font-size:11px;letter-spacing:.06em;color:#8fe1cc;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#followEditor form>section {display:grid;gap:12px;padding:16px 18px}
+#followEditor label {display:grid;grid-template-columns:140px minmax(0,1fr);align-items:center;gap:8px;font-size:13px;color:#c9d4df}
+#followEditor :is(select,input:not([type=checkbox])) {width:100%;font-size:13px;min-height:33px}
+#followEditor label[hidden] {display:none}
+#followEditor label.check {display:flex}
+#followEditor input[type=checkbox]{width:16px;height:16px;accent-color:#edb751}
+#followEditor p {font-size:12px;line-height:1.5;letter-spacing:0;margin:0;color:#b8c7d8}
+#followEditor #followPlan {color:#ffcd85;background:#29271f;border:1px solid #51452e;border-radius:3px;padding:9px 12px}
+#followEditor footer {justify-content:flex-end}
+#followEditor button {min-height:34px}
+#followEditor #followSave {background:#edb751!important;color:#211b0d!important;border-color:#edb751!important}
+@media(max-width:1110px){
+ #app-shell .live-mode-toolbar>.live-mode-segment {grid-template-columns:auto auto}
+ #app-shell .live-mode-toolbar .live-mode-identity {min-width:105px}
+ #app-shell .live-mode-toolbar {gap:4px}
+ #app-shell .live-mode-toolbar button {font-size:10px!important;padding-inline:5px!important}
+ #app-shell .live-mode-toolbar .live-mode-segment button {font-size:9px!important}
+ #app-shell #liveModeTakeScene {min-width:85px}
+}
+
+/* Control typography and command hierarchy. Canvas sources keep their own fonts. */
+#app-shell .topbar .brand {font:600 17px/1 var(--desk-font)!important;letter-spacing:-.025em}
+#app-shell .topbar .brand .probadge {font:500 11px/1 var(--desk-font)!important;color:#e8bb69!important;margin-left:-2px!important;letter-spacing:.11em!important;padding-top:3px!important}
+#app-shell .studio-symbol {width:24px;height:23px;flex:none}
+#app-shell #btnShowFileMenu svg,#app-shell #btnCanvasSceneDuplicate svg {width:16px;height:16px;flex:none}
+#app-shell #btnShowFileMenu {align-items:center;gap:6px}
+#app-shell .workspace-nav {background:#151619!important;border-color:#393b3f!important;padding:2px!important;gap:2px!important}
+#app-shell .workspace-nav .tb-drawerbtn {border-radius:2px!important;font-weight:560!important}
+#app-shell .workspace-nav button[aria-expanded=true] {background:#43474e!important;color:#fff!important;border-color:#525860!important}
+#app-shell .topbar button,#app-shell .compositor-head button,#app-shell .live-mode-toolbar button,#app-shell .live-mode-dock button,#app-shell .studio-switcher button,#app-shell .live-mode-rundown-strip button,#app-shell .live-mode-scene-take,#app-shell .layer-program-actions button {font-family:var(--desk-font)!important;letter-spacing:.01em!important;font-weight:540!important}
+#app-shell .topbar button:is(#btnOpenOut,#btnConferenceLive,#btnRecordProgram) {font-size:13px!important}
+#app-shell #btnConferenceLive.active {background:#343536!important;color:#ffcf73!important;border-color:#96733e!important}
+#app-shell #btnOpenOut:not(:hover) {background:#2d3034!important;border-color:#525961!important}
+#app-shell .topbar #btnRecordProgram:not([aria-pressed=true]) {background:#2b2d31!important}
+#app-shell .topbar .record-button-suffix {display:none!important}
+#app-shell .studio-tally b,#app-shell .studio-tally small,#app-shell .sidebar-view-tabs button,#app-shell .compositor-pane-head strong,#app-shell .layer-program-copy span,#app-shell .live-mode-layer-head strong,#app-shell .live-mode-corner strong,#app-shell .live-mode-selection span,#app-shell .live-mode-cue-label,#app-shell .layer-program-status {
+  font:560 11px/1.15 var(--desk-font)!important;letter-spacing:.055em!important
+}
+#app-shell .studio-tally {font-size:13px}
+#app-shell .studio-tally small {font-size:10px!important;letter-spacing:.075em!important}
+#app-shell :is(#studioSequence,#deckSequence,#liveModeFollow,#btnAddSource) {font-size:13px!important}
+#app-shell .sidebar-section-title h3,#app-shell .sidebar-section-heading .sidebar-count,#app-shell .slides-head .sidebar-count,#app-shell #cueList>.empty,#app-shell #audioRouteNote,#app-shell #audioMixerEmpty,#app-shell .compositor-layers:has(.studio-launch) #layerProgramStatus,#app-shell .live-mode-safety:not(.direct) {display:none!important}
+#app-shell .sidebar-context-name {font:600 13px/1.4 var(--desk-copy)!important;color:#d9dde2!important}
+#app-shell #btnDemoShow {font:500 12px/1 var(--desk-copy)!important;background:none!important;border:0!important;color:#b0c1d1!important}
+#app-shell #cueList {background:#1d1f22!important}
+#app-shell :is(.cue-file-actions,.cue-primary-actions) button {font:530 11px/1.2 var(--desk-font)!important}
+#app-shell .studio-switcher :is(#btnTake,#btnGo) {font:600 16px/1.1 var(--desk-font)!important;letter-spacing:.05em!important;box-shadow:none!important}
+#app-shell .studio-switcher #btnTake:before {content:'';display:inline-block;border:solid currentColor;border-width:2px 2px 0 0;width:7px;height:7px;transform:rotate(45deg);margin:0 10px 1px 0}
+#app-shell .studio-switcher #btnGo {font-size:14px!important}
+#app-shell #liveModeDeck .live-mode-clip>strong,#app-shell #liveModeDeck .live-mode-scene-button strong {font-family:var(--desk-copy)!important;font-weight:600!important;letter-spacing:0!important}
+#app-shell #liveModeDeck .live-mode-clip-type,#app-shell #liveModeDeck .live-mode-scene-button span,#app-shell .live-mode-segment button {font-family:var(--desk-font)!important;font-weight:520!important;letter-spacing:.035em!important}
+#app-shell .compositor-head,#app-shell .compositor-pane-head {border-color:#404347!important}
+#app-shell #layerStackSummary,#app-shell #audioMixerCount {color:#b9c0c9;font-size:11px!important;font-weight:500!important}
+#app-shell #layerStackSummary {font-size:0!important}
+#app-shell #layerStackSummary:before {content:attr(data-count);font:500 11px/1 var(--desk-font)}
+#app-shell .studio-launch {padding:6px 0;gap:6px}
+#app-shell .studio-launch button {height:64px!important;gap:5px;font-weight:500!important}
+#app-shell .audio-routing-grid,#app-shell .layer-program-bar,#app-shell .audio-channel,#app-shell .layer-row,#app-shell .inspector-section {border-radius:3px!important}
+#app-shell .audio-routing-grid {background:#222427!important;border-color:#414449!important}
+#app-shell .audio-routing-grid label span {font:500 10px/1.2 var(--desk-font)!important;letter-spacing:.055em!important;color:#bfc4ce!important}
+#app-shell .live-mode-deck-scroll {scrollbar-color:#565a61 #191b1e}
+#app-shell :is(#liveCueTime,.record-elapsed,.live-mode-clock,#followPanic,.audio-db,.audio-fader-value),#slideEditor .slideIndex {font-family:'Cascadia Mono',Consolas,monospace!important;font-variant-numeric:tabular-nums}
+#slideEditor #slideTitle,#followEditor h2 {font:560 18px/1.2 var(--desk-font)!important}
+#slideEditor button,#followEditor button {font-family:var(--desk-font)!important;font-weight:520!important}
+#slideEditor :is(input,select),#followEditor :is(input,select) {border-radius:3px!important}
+#slideEditor #slideHint[hidden],#followEditor #followHint[hidden] {display:none!important}
+#slideEditor :is(#slideSave,#slideAdd),#followEditor #followSave {letter-spacing:.015em!important}
+@media(max-width:1100px) {
+  #app-shell #btnShowFileMenu svg {display:none}
+  #app-shell :is(#studioSequence,#deckSequence,#liveModeFollow,#btnAddSource) {font-size:11px!important}
+  #app-shell .sidebar-view-tabs button {font-size:10px!important}
+}
+@media(max-width:960px) {
+  #app-shell .topbar .brand {min-width:0!important;font-size:14px!important}
+  #app-shell .topbar .brand .probadge {display:none!important}
+  #app-shell .topbar button:is(#btnOpenOut,#btnConferenceLive,#btnRecordProgram) {font-size:11px!important}
+}
+#app-shell .compositor-layers:has(.studio-launch) .layer-program-copy>span {display:none}
+#app-shell .compositor-layers:has(.studio-launch) #layerProgramBar {min-height:0;padding-block:5px;background:#1b1c1e}
+#app-shell .compositor-layers:has(.studio-launch) #layerProgramName {font-weight:500;color:#adb3bd}
+#app-shell .statusbar {font:400 11px/1.3 var(--desk-copy)!important;color:#adb3bd!important}
+#app-shell .statusbar>span,#app-shell .statusbar kbd {font-size:10.5px!important}
+#app-shell .statusbar .live-mode-keyboard-help {white-space:pre}
+#app-shell .topbar .studio-space {display:block!important;flex:1 1 0!important}
+#app-shell .topbar .brand {min-width:auto!important;padding-right:12px!important}
+#app-shell .topbar .brand {order:-3}
+#app-shell .topbar #btnShowFileMenu {order:-2}
+#app-shell .topbar :is(#btnRundownDrawer,#btnMsgDrawer) {order:-1}
+@media(min-width:1120px) {
+  #app-shell .topbar .workspace-nav .tb-drawerbtn {font-size:12px!important}
+  #app-shell .topbar #btnShowFileMenu {font-size:12px!important}
+}
+@media(max-width:960px){
+  #app-shell .topbar .brand {padding-right:3px!important}
+}
+@media(max-height:635px){
+  #app-shell #liveModeWorkspace .live-mode-deck {grid-auto-rows:90px;grid-template-rows:44px;padding-block:3px}
+}

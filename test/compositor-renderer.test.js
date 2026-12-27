@@ -12,6 +12,9 @@ const root = path.resolve(__dirname, '..');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'showslate-compositor-ui-'));
 const artifactDirectory = path.join(root, 'artifacts', 'generated', 'compositor');
 const hiddenVisual = process.env.SHOWSLATE_HIDDEN_VISUAL === '1';
+// Odd DIP dimensions (1159x745) round up at 150% scaling. Keep the specified
+// pixel grid exact for this test. Other suites exercise native Windows DPI.
+if (hiddenVisual && process.platform==='win32') app.commandLine.appendSwitch('force-device-scale-factor','1');
 app.setPath('userData', profile);
 
 let repository;
@@ -141,7 +144,8 @@ app.whenReady().then(async () => {
 
   const win = new BrowserWindow({
     ...smokeDisplay.clampToWorkArea({ width: 1280, height: 800 }, target.workArea),
-    show: !hiddenVisual, backgroundColor: '#0b0c0f',
+    // Hidden tests measure the exact CSS viewport, excluding Windows title bar and borders.
+    frame: !(hiddenVisual && process.platform==='win32'), show: !hiddenVisual, backgroundColor: '#0b0c0f',
     webPreferences: { preload: path.join(root, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
   });
   await win.loadFile(path.join(root, 'controller.html'));
@@ -192,7 +196,7 @@ app.whenReady().then(async () => {
     window.alert=()=>{};window.confirm=()=>true;
     const button=document.getElementById('btnShowFileMenu');button.click();
     const menu=document.getElementById('showFileMenu');
-    const workflows=['btnNewShow','btnImportShowFolder','btnPreflight'].every(id=>menu.querySelector('#'+id)&&document.getElementById(id).getClientRects().length>0);
+    const workflows=['btnNewShow','btnImportShowFolder','btnPreflight','btnShowImport','btnShowExport'].every(id=>menu.querySelector('#'+id)&&document.getElementById(id).getClientRects().length>0);
     return {buttonVisible:button.getClientRects().length>0,menuVisible:menu.getClientRects().length>0,expanded:button.getAttribute('aria-expanded'),hidden:menu.getAttribute('aria-hidden'),items:menu.querySelectorAll('[role="menuitem"]').length,workflows,name:document.getElementById('showFileMenuName').textContent.trim(),path:document.getElementById('showFileMenuPath').textContent.trim()};
   })())`));
   await win.webContents.executeJavaScript(`document.getElementById('btnShowSave').click()`);
@@ -204,7 +208,7 @@ app.whenReady().then(async () => {
   await win.webContents.executeJavaScript(`document.getElementById('btnShowFileMenu').click();document.getElementById('btnShowOpen').click()`);
   if (!await waitFor(() => showDocumentOpenRequests === 1)) throw new Error('Open Show did not invoke show-document-open');
   const showMenuFinal = JSON.parse(await win.webContents.executeJavaScript(`JSON.stringify({open:document.body.classList.contains('show-file-open'),expanded:document.getElementById('btnShowFileMenu').getAttribute('aria-expanded')})`));
-  check('SHOW_FILE_MENU_SAVE_SAVE_AS_OPEN_VISIBLE_OK', showMenuInitial.buttonVisible && showMenuInitial.menuVisible && showMenuInitial.expanded === 'true' && showMenuInitial.hidden === 'false' && showMenuInitial.items === 6 && showMenuInitial.workflows && showMenuInitial.name.length > 0 && firstSavePath.endsWith('.showslate') && saveAsPath.endsWith(' Copy.showslate') && showDocumentSaveRequests[0].saveAs === false && showDocumentSaveRequests[1].saveAs === true && !showMenuFinal.open && showMenuFinal.expanded === 'false', JSON.stringify({showMenuInitial,firstSavePath,saveAsPath,showMenuFinal}));
+  check('SHOW_FILE_MENU_SAVE_SAVE_AS_OPEN_VISIBLE_OK', showMenuInitial.buttonVisible && showMenuInitial.menuVisible && showMenuInitial.expanded === 'true' && showMenuInitial.hidden === 'false' && showMenuInitial.items === 8 && showMenuInitial.workflows && showMenuInitial.name.length > 0 && firstSavePath.endsWith('.showslate') && saveAsPath.endsWith(' Copy.showslate') && showDocumentSaveRequests[0].saveAs === false && showDocumentSaveRequests[1].saveAs === true && !showMenuFinal.open && showMenuFinal.expanded === 'false', JSON.stringify({showMenuInitial,firstSavePath,saveAsPath,showMenuFinal}));
 
   const compositionWorkflow = JSON.parse(await win.webContents.executeJavaScript(`(async()=>{
     const wait=async fn=>{const started=Date.now();while(Date.now()-started<1800){if(fn())return true;await new Promise(resolve=>setTimeout(resolve,25));}return false;};
@@ -1172,10 +1176,10 @@ app.whenReady().then(async () => {
 
   console.log(`COMPOSITOR_RENDERER_TESTS_OK count=${checks}`);
   win.destroy();
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.quit();
 }).catch(error => {
   console.error(error && error.stack || error);
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.exit(1);
 });

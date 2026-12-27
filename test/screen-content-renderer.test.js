@@ -41,6 +41,9 @@ ipcMain.on('close-output', () => {});
 ipcMain.on('set-output-configs', () => {});
 ipcMain.on('ctl-on-top', () => {});
 ipcMain.on('fit-window', () => {});
+ipcMain.handle('live-input-devices',()=>({cameras:[],microphones:[]}));
+ipcMain.handle('show-document-status',()=>({ok:true,path:''}));
+ipcMain.handle('recording-settings',()=>({directory:'',includeAudio:false}));
 ipcMain.handle('displays', displays);
 ipcMain.handle('output-open', () => false);
 ipcMain.handle('output-configs', () => []);
@@ -67,7 +70,8 @@ app.whenReady().then(async () => {
   target = hiddenVisual ? screen.getPrimaryDisplay() : smokeDisplay.resolveTargetDisplay(screen, { root }).display;
   check('SCREEN_CONTENT_TARGET_DISPLAY_OK', !!target, target ? target.label : 'missing');
   const win = new BrowserWindow({
-    ...smokeDisplay.clampToWorkArea({ width: 1280, height: 800 }, target.workArea), show: !hiddenVisual, backgroundColor: '#0b0c0f',
+    ...smokeDisplay.clampToWorkArea({ width: 1280, height: 800 }, target.workArea), // Hidden tests measure the exact CSS viewport, excluding Windows title bar and borders.
+    frame: !(hiddenVisual && process.platform==='win32'), show: !hiddenVisual, backgroundColor: '#0b0c0f',
     webPreferences: { preload: path.join(root, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
   });
   await win.loadFile(path.join(root, 'controller.html'));
@@ -312,10 +316,10 @@ app.whenReady().then(async () => {
   })()`);
   console.log('SCREEN_CONTENT_RENDERER_TESTS_OK ' + checks + '/13');
   win.destroy();
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.quit();
 }).catch(error => {
   console.error(error && error.stack || error);
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.exit(1);
 });

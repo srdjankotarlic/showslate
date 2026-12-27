@@ -147,11 +147,11 @@ app.whenReady().then(async () => {
   check('OUTPUT_AUDIO_TEST_WINDOW_HIDDEN_OK', !win.isVisible());
   console.log(`OUTPUT_AUDIO_RENDERER_TESTS_OK count=${checks}`);
   win.destroy();
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.exit(0);
 }).catch(error => {
   console.error(error.stack || error);
   if (win && !win.isDestroyed()) win.destroy();
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.exit(1);
 });

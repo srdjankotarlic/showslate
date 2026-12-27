@@ -43,6 +43,9 @@ ipcMain.on('close-output', () => {});
 ipcMain.on('set-output-configs', () => {});
 ipcMain.on('ctl-on-top', () => {});
 ipcMain.on('fit-window', () => {});
+ipcMain.handle('live-input-devices',()=>({cameras:[],microphones:[]}));
+ipcMain.handle('show-document-status',()=>({ok:true,path:''}));
+ipcMain.handle('recording-settings',()=>({directory:'',includeAudio:false}));
 ipcMain.handle('displays', displayRows);
 ipcMain.handle('output-open', () => false);
 ipcMain.handle('output-configs', () => []);
@@ -150,10 +153,10 @@ app.whenReady().then(async () => {
 
   console.log('SHOW_SETUP_RENDERER_TESTS_OK ' + checks + '/10');
   win.destroy();
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.quit();
 }).catch(error => {
   console.error(error && error.stack || error);
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.exit(1);
 });

@@ -92,6 +92,34 @@ body.conference-live-mode #liveModeWorkspace:not([hidden]) {
 }
 
 .live-mode-toolbar::-webkit-scrollbar { display: none; }
+#slideEditor { width:min(740px,94vw); max-height:90vh; color:#eaf0f7; background:#17191e; border:1px solid #444953; border-radius:14px; padding:20px; box-shadow:0 22px 70px #0009; }
+#slideEditor::backdrop { background:#000a; }
+#slideEditor header,#slideEditor footer,.slideOptions,#slideTransport:not([hidden]) {display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+#slideTitle {margin:0 auto 0 0; font-size:19px;}
+#slideEditor p {font-size:12px; color:#acb9ca; margin:12px 0;}
+#slideEditor button,#slideTransport button {min-height:30px; padding:4px 9px; font-size:12px;}
+#slideEditor label {display:flex; align-items:center; gap:4px; font-size:12px;}
+#slideEditor input[type=number] {width:75px;}
+#slideName {flex:1; min-width:110px; width:145px;}
+#slideSave {margin-left:auto;}
+#slideRows {max-height:46vh; overflow:auto;}
+.slideRow {display:grid; grid-template-columns:62px minmax(55px,1fr) 76px 52px repeat(3,32px); align-items:center; gap:6px; padding:6px 0; border-bottom:1px solid #343842;}
+.slideRow img,.slideRow video {width:62px; height:36px; object-fit:contain; background:black; border-radius:4px;}
+.slideRow span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px;}
+#slideEditor input:invalid {outline:1px solid #ff765e;}
+#slideTransport[hidden],.live-mode-transport[hidden],#editSequence[hidden],.live-mode-dock:has(#slideTransport:not([hidden])) .live-mode-transport-target {display:none!important;}
+.live-mode-dock:has(#slideTransport:not([hidden])) #slideTransport {grid-column:span 2; flex-wrap:nowrap; gap:3px;}
+#slideClock {color:#80e9aa; font:11px ui-monospace,monospace; white-space:nowrap;}
+#deckSequence {flex:none;}
+#slideEditor input[type=checkbox] {width:15px; height:15px; margin:0; accent-color:#489aff;}
+#slideEditor {margin:auto; box-sizing:border-box;}
+#slideEditor .slideRow button {padding:2px; min-width:24px;}
+#slideEditor input[type=file][hidden] {display:none!important;}
+@media (max-width:880px){.live-mode-dock:has(#slideTransport:not([hidden])) #slideTransport {grid-column:auto;}}
+@media(max-width:1100px){
+  .live-mode-dock:has(#slideTransport:not([hidden])) #slideTransport {grid-column:auto;}
+  #slideTransport button {min-width:23px; padding:2px;}
+}
 .live-mode-identity { display: flex; align-items: center; gap: 7px; min-width: 200px; }
 .live-mode-kicker { color: var(--pro-text-3); font-size: 8px; font-weight: 800; letter-spacing: .12em; white-space: nowrap; }
 .live-mode-composition { position: relative; display: block; min-width: 132px; }

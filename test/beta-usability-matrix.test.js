@@ -52,6 +52,9 @@ ipcMain.on('close-output', () => {});
 ipcMain.on('set-output-configs', () => {});
 ipcMain.on('ctl-on-top', () => {});
 ipcMain.on('fit-window', () => {});
+ipcMain.handle('live-input-devices',()=>({cameras:[],microphones:[]}));
+ipcMain.handle('show-document-status',()=>({ok:true,path:''}));
+ipcMain.handle('recording-settings',()=>({directory:'',includeAudio:false}));
 ipcMain.handle('displays', displayRows);
 ipcMain.handle('output-open', () => false);
 ipcMain.handle('output-configs', () => []);
@@ -99,7 +102,8 @@ app.whenReady().then(async () => {
   fs.mkdirSync(artifactDirectory, { recursive: true });
   const win = new BrowserWindow({
     ...smokeDisplay.clampToWorkArea({ width: 1440, height: 900 }, target.workArea),
-    show: !hiddenVisual,
+    // Hidden tests measure the exact CSS viewport, excluding Windows title bar and borders.
+    frame: !(hiddenVisual && process.platform==='win32'), show: !hiddenVisual,
     backgroundColor: '#0b0c0f',
     webPreferences: { preload: path.join(root, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
   });
@@ -181,7 +185,7 @@ app.whenReady().then(async () => {
     canvasControlsRemovedFromComposer:!document.getElementById('panelSources').querySelector('#canvasPresetSel'),
     panelOverflowX:document.getElementById('panelSources').scrollWidth-document.getElementById('panelSources').clientWidth
   }))()`);
-  check('BETA_LIVE_COMPOSITOR_IDENTITY_OK', compositorIdentity.title==='ShowSlate — Live Compositor' && compositorIdentity.descriptor==='LIVE COMPOSITOR' && compositorIdentity.button && compositorIdentity.open && compositorIdentity.advanced && compositorIdentity.panel && compositorIdentity.settingsHidden && compositorIdentity.headInside && compositorIdentity.inlineCompositionRemoved && compositorIdentity.addSourceInside && compositorIdentity.compositionButton && compositorIdentity.canvasControlsInWorkspace && compositorIdentity.canvasControlsRemovedFromComposer && compositorIdentity.panelOverflowX<=1, JSON.stringify(compositorIdentity));
+  check('BETA_LIVE_COMPOSITOR_IDENTITY_OK', compositorIdentity.title==='ShowSlate Studio' && compositorIdentity.descriptor==='STUDIO' && compositorIdentity.button && compositorIdentity.open && compositorIdentity.advanced && compositorIdentity.panel && compositorIdentity.settingsHidden && compositorIdentity.headInside && compositorIdentity.inlineCompositionRemoved && compositorIdentity.addSourceInside && compositorIdentity.compositionButton && compositorIdentity.canvasControlsInWorkspace && compositorIdentity.canvasControlsRemovedFromComposer && compositorIdentity.panelOverflowX<=1, JSON.stringify(compositorIdentity));
   await capture(win, '1440x900-composer-default');
   await win.webContents.executeJavaScript(`setCompositorOpen(false,{persist:false})`);
 
@@ -314,9 +318,42 @@ app.whenReady().then(async () => {
       await win.webContents.executeJavaScript(`setCueEditorOpen(false);`);
     }
 
-    await win.webContents.executeJavaScript(`(()=>{const list=document.getElementById('outputRouterList');list.scrollTop=list.scrollHeight;openOutputRouter();})()`);
-    await new Promise(resolve => setTimeout(resolve, 80));
-    const routing = await json(win, `(async()=>{const root=document.getElementById('outputRouterOverlay'),dialog=root.querySelector('.output-router-dialog'),list=document.getElementById('outputRouterList'),rows=[...list.querySelectorAll('.output-route-editor')],first=rows[0],listRect=list.getBoundingClientRect(),firstRect=first&&first.getBoundingClientRect(),canvasFit=first&&first.querySelector('.out-canvas-fit');const topReset=list.scrollTop===0;const firstStartsInView=!!firstRect&&firstRect.top>=listRect.top-1&&firstRect.top<listRect.bottom;canvasFit?.scrollIntoView({block:'nearest'});await new Promise(resolve=>requestAnimationFrame(()=>resolve()));const bottomReachable=!!canvasFit&&__inside(canvasFit);list.scrollTop=0;return {open:root.classList.contains('open'),dialog:__inside(dialog),head:__inside(root.querySelector('.output-router-head')),foot:__inside(root.querySelector('.output-router-foot')),rows:rows.length,topReset,firstStartsInView,display:!!first&&__inside(first.querySelector('.out-display')),mode:!!first&&__inside(first.querySelector('.out-mode')),bottomReachable,apply:__inside(document.getElementById('btnOutputRouterApply')),stop:__inside(document.getElementById('btnOutputStopAll')),bodyX:document.documentElement.scrollWidth-innerWidth};})()`);
+    const routing = await json(win, `(async()=>{
+      const root=document.getElementById('outputRouterOverlay'),dialog=root.querySelector('.output-router-dialog');
+      const list=document.getElementById('outputRouterList');
+      // Reopen a previously scrolled dialog, then operate it immediately. A
+      // deferred "scroll to top" must not undo the operator's first action.
+      openOutputRouter();
+      list.scrollTop=list.scrollHeight;
+      const previousScroll=list.scrollTop;
+      closeOutputRouter();
+      openOutputRouter();
+      const rows=[...list.querySelectorAll('.output-route-editor')],first=rows[0];
+      const listRect=list.getBoundingClientRect(),firstRect=first?.getBoundingClientRect();
+      const topReset=list.scrollTop===0;
+      const firstStartsInView=!!firstRect&&firstRect.top>=listRect.top-1&&firstRect.top<listRect.bottom;
+      const probes=[];
+      for(const row of rows){
+        const fit=row.querySelector('.out-canvas-fit');
+        fit?.scrollIntoView({block:'nearest'});
+        const requested=list.scrollTop;
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        const box=fit?.getBoundingClientRect(),view=list.getBoundingClientRect();
+        const unobstructed=!!box&&document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)===fit;
+        const reachable=!!fit&&__inside(fit)&&box.top>=view.top-1&&box.bottom<=view.bottom+1&&unobstructed;
+        probes.push({requested,actual:list.scrollTop,top:box?.top,bottom:box?.bottom,
+          listTop:view.top,listBottom:view.bottom,connected:fit?.isConnected,unobstructed,reachable});
+      }
+      list.scrollTop=0;
+      return {
+        open:root.classList.contains('open'),dialog:__inside(dialog),
+        head:__inside(root.querySelector('.output-router-head')),foot:__inside(root.querySelector('.output-router-foot')),
+        rows:rows.length,previousScroll,topReset,firstStartsInView,display:!!first&&__inside(first.querySelector('.out-display')),
+        mode:!!first&&__inside(first.querySelector('.out-mode')),bottomReachable:probes.every(probe=>probe.reachable),probes,
+        apply:__inside(document.getElementById('btnOutputRouterApply')),stop:__inside(document.getElementById('btnOutputStopAll')),
+        bodyX:document.documentElement.scrollWidth-innerWidth
+      };
+    })()`);
     check('BETA_OUTPUT_ROUTING_' + size.name + '_OK', routing.open && routing.dialog && routing.head && routing.foot && routing.rows === 2 && routing.topReset && routing.firstStartsInView && routing.display && routing.mode && routing.bottomReachable && routing.apply && routing.stop && routing.bodyX <= 1, JSON.stringify(routing));
     if (size.name === '1280x800') {
       const draftRefresh = await json(win, `(()=>{
@@ -393,10 +430,10 @@ app.whenReady().then(async () => {
   const expectedChecks = 3 + sizes.length * 13 + (sizes.some(size => size.name === '1280x800') ? 1 : 0);
   console.log('BETA_USABILITY_MATRIX_OK ' + checks + '/' + expectedChecks + ' artifacts=' + artifactDirectory);
   win.destroy();
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.quit();
 }).catch(error => {
   console.error(error && error.stack || error);
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.exit(1);
 });

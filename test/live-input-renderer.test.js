@@ -23,7 +23,7 @@ function finish(code, error) {
   finished = true;
   if (error) console.error(error.stack || error);
   for (const win of windows) if (!win.isDestroyed()) win.destroy();
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.exit(code);
 }
 const deadline = setTimeout(() => finish(1, new Error('Hidden live-input integration exceeded 40 seconds.')), 40000);

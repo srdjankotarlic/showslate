@@ -48,6 +48,8 @@ const groups = {
   ],
   'hidden-renderers': [
     'test:live-deck-ui',
+    'test:sequence-editor-ui',
+    'test:auto-follow-ui',
     'test:show-recovery',
     'test:show-setup-ui',
     'test:conference-desk-ui',

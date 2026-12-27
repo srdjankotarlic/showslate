@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const smokeDisplay = require('../tools/smoke-display.js');
 
-const root = path.resolve(__dirname, '..');
+const root = process.env.SHOWSLATE_TEST_APP_ROOT || path.resolve(__dirname, '..');
 const hiddenVisual = process.env.SHOWSLATE_HIDDEN_VISUAL === '1';
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'showslate-control-api-'));
 app.setPath('userData', profile);
@@ -35,6 +35,9 @@ ipcMain.on('close-output', () => {});
 ipcMain.on('set-output-configs', () => {});
 ipcMain.on('ctl-on-top', () => {});
 ipcMain.on('fit-window', () => {});
+ipcMain.handle('live-input-devices',()=>({cameras:[],microphones:[]}));
+ipcMain.handle('show-document-status',()=>({ok:true,path:''}));
+ipcMain.handle('recording-settings',()=>({directory:'',includeAudio:false}));
 ipcMain.handle('displays', () => [target].filter(Boolean).map(display => ({
   id: display.id, label: display.label, width: display.bounds.width, height: display.bounds.height,
   primary: display.id === screen.getPrimaryDisplay().id, hasControl: true, hasOutput: false
@@ -146,12 +149,13 @@ app.whenReady().then(async () => {
   check('CONTROL_API_STATUS_SNAPSHOT_OK', latestStatus.ready === true && latestStatus.lowerThird.canReplay === true && latestStatus.content.live === null && latestStatus.output.blackout === false, JSON.stringify(latestStatus));
   check('CONTROL_API_STATUS_EXCLUDES_LIBRARY_OK', latestStatus.lowerThird.library === undefined && latestStatus.token === undefined && latestStatus.license === undefined);
 
-  console.log('CONTROL_API_RENDERER_TESTS_OK ' + checks + '/10');
+  checks += await require('./operator-second-pass.js')(win,ipcMain);
+  console.log('CONTROL_API_RENDERER_TESTS_OK ' + checks + '/' + checks);
   win.destroy();
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.quit();
 }).catch(error => {
   console.error(error && error.stack || error);
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.exit(1);
 });

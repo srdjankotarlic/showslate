@@ -125,7 +125,7 @@ function run() {
     check('LIVE_MODE_HIDDEN_MUTED_NO_CAPTURE_OK', !win.isVisible() && win.webContents.isAudioMuted() && captureRequests === 0, { visible: win.isVisible(), muted: win.webContents.isAudioMuted(), captureRequests });
     fs.mkdirSync(artifacts, { recursive: true });
 
-    for (const viewport of [{ width: 1440, height: 900 }, { width: 1024, height: 700 }, { width: 900, height: 600 }]) {
+    for (const viewport of [{ width: 900, height: 600 }, { width: 1024, height: 700 }, { width: 1440, height: 900 }]) {
       win.setContentSize(viewport.width, viewport.height);
       await waitFor(`innerWidth===${viewport.width}&&innerHeight===${viewport.height}`);
       await pause(180);
@@ -311,12 +311,12 @@ function run() {
     check('LIVE_MODE_NO_CAPTURE_ACQUISITION_OK', captureRequests === 0, { captureRequests, publishedStates: states.length });
     console.log(`LIVE_MODE_RENDERER_TESTS_${failures.length ? 'FAILED' : 'OK'} count=${checks} failures=${JSON.stringify(failures)}`);
     win.destroy();
-    fs.rmSync(profile, { recursive: true, force: true });
+    require('./cleanup-profile.js')(profile);
     app.exit(failures.length ? 1 : 0);
   }).catch(error => {
     console.error(error && error.stack || error);
     if (win && !win.isDestroyed()) win.destroy();
-    fs.rmSync(profile, { recursive: true, force: true });
+    require('./cleanup-profile.js')(profile);
     app.exit(1);
   });
 }

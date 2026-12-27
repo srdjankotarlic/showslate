@@ -35,6 +35,9 @@ ipcMain.on('close-output', () => {});
 ipcMain.on('set-output-configs', () => {});
 ipcMain.on('ctl-on-top', () => {});
 ipcMain.on('fit-window', () => {});
+ipcMain.handle('live-input-devices',()=>({cameras:[],microphones:[]}));
+ipcMain.handle('show-document-status',()=>({ok:true,path:''}));
+ipcMain.handle('recording-settings',()=>({directory:'',includeAudio:false}));
 ipcMain.handle('displays', () => [target].filter(Boolean).map(display => ({
   id: display.id, label: display.label, width: display.bounds.width, height: display.bounds.height,
   primary: display.id === screen.getPrimaryDisplay().id, hasControl: true, hasOutput: false
@@ -116,10 +119,10 @@ app.whenReady().then(async () => {
 
   console.log('REPORT_RENDERER_TESTS_OK ' + checks + '/7');
   win.destroy();
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.quit();
 }).catch(error => {
   console.error(error && error.stack || error);
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.exit(1);
 });

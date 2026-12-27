@@ -112,4 +112,47 @@ check('MEDIA_OUT_DOES_NOT_SKIP_LAST_TWO_60FPS_FRAMES_OK',()=>{
   assert.equal(media.paused,false,'Video should still play before OUT.');
   cleanup();
 });
+const sequence=require('../src/live-mode/sequence');
+let cueNow=1000, deadlineFn;
+context.ShowSlateSequence={...sequence,now:()=>cueNow};
+context.setTimeout=fn=>{deadlineFn=fn;return 99;};
+context.clearTimeout=id=>{if(id===99)deadlineFn=null;};
+function bindList(seconds,position=0) {
+  const media=new Media();
+  media.duration=4;
+  const row={id:'demo',slideList:{items:[{type:'video',src:'media://02.mp4',sourceDuration:4,seconds}],repeat:false}};
+  sequence.start(row,1000);
+  cueNow=1000+position*1000;
+  const cleanup=transport.bind(media,row,{muted:true});
+  return {media,cleanup};
+}
+check('MEDIA_SLIDESHOW_NO_FIRST_FRAME_FLASH_AT_NATURAL_OR_MULTIPLE_OUT_OK',()=>{
+  for(const seconds of [4,8]){
+    const {media,cleanup}=bindList(seconds,seconds-4);
+    cueNow=1000+seconds*1000-1;
+    media.currentTime=4;media.emit('ended');
+    assert.equal(media.paused,true);
+    assert.ok(media.currentTime>=3.999);
+    assert.equal(media.playCalls,1);
+    cleanup();
+  }
+});
+check('MEDIA_SLIDESHOW_INTERMEDIATE_PASS_AND_DEADLINE_STOP_OK',()=>{
+  const {media,cleanup}=bindList(10,4);
+  media.currentTime=4;cueNow=9000;media.emit('ended');
+  assert.equal(media.paused,false);
+  assert.equal(media.currentTime,0);
+  assert.equal(media.playCalls,2);
+  cueNow=11000;
+  deadlineFn();
+  assert.equal(media.paused,true);
+  cleanup();
+  assert.equal(deadlineFn,null);
+});
+check('MEDIA_SLIDESHOW_EXPIRED_LOAD_CANNOT_PLAY_AUDIO_OK',()=>{
+  const {media,cleanup}=bindList(4,4.1);
+  assert.equal(media.paused,true);
+  assert.equal(media.playCalls,0);
+  cleanup();
+});
 console.log('MEDIA_TRANSPORT_TESTS_OK count=' + passed);

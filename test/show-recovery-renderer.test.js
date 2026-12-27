@@ -44,6 +44,9 @@ function baselineDocument() {
 ipcMain.on('state', () => {});
 ipcMain.on('close-output', () => {});
 ipcMain.on('set-output-configs', () => {});
+ipcMain.handle('live-input-devices',()=>({cameras:[],microphones:[]}));
+ipcMain.handle('show-document-status',()=>({ok:true,path:''}));
+ipcMain.handle('recording-settings',()=>({directory:'',includeAudio:false}));
 ipcMain.handle('displays', () => screen.getAllDisplays().map((display) => ({ id: display.id, label: display.label, width: display.bounds.width, height: display.bounds.height })));
 ipcMain.handle('output-open', () => false);
 ipcMain.handle('output-configs', () => []);
@@ -110,10 +113,10 @@ app.whenReady().then(async () => {
   check('SHOW_RECOVERY_CLEAN_EXIT_OK', !cleanStatus.recoveryAvailable);
   console.log('SHOW_RECOVERY_RENDERER_TESTS_OK ' + checks + '/7');
   win.destroy();
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.quit();
 }).catch((error) => {
   console.error(error && error.stack || error);
-  fs.rmSync(profile, { recursive: true, force: true });
+  require('./cleanup-profile.js')(profile);
   app.exit(1);
 });

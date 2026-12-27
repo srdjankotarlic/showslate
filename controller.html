@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' http://127.0.0.1:* data: blob:; media-src 'self' http://127.0.0.1:* data: blob:; frame-src 'self' http://127.0.0.1:* data: blob:">
-<title>ShowSlate — Live Compositor</title>
+<title>ShowSlate Studio</title>
 <link rel="stylesheet" href="styles/operator-shell.css">
 <style>
   :root{
@@ -3293,13 +3293,16 @@
 </style>
 <link rel="stylesheet" href="styles/pro-ui.css">
 <link rel="stylesheet" href="styles/compositor.css">
+<link rel="stylesheet" href="styles/studio.css">
 <link rel="stylesheet" href="styles/live-mode.css">
+<link rel="stylesheet" href="styles/sequence-studio.css">
+<link rel="stylesheet" href="styles/operator-qa.css">
 </head>
 <body>
 <div id="app-shell" class="mode-standard shell-layout">
 
 <div class="topbar app-header">
-  <div class="brand"><img class="brand-mark" src="build/icon.png" alt=""><span>ShowSlate</span><span class="probadge">LIVE COMPOSITOR</span></div>
+  <div class="brand"><svg class="studio-symbol" viewBox="0 0 28 24" aria-hidden="true"><path fill="#edb751" d="M1 2h26v4H1zM1 9h16v5H1zM1 17h26v4H1z"/><path fill="#e0e3e6" d="m20 8 7 3.5-7 3.5z"/></svg><span>ShowSlate</span><span class="probadge">STUDIO</span></div>
   <button id="btnRundownDrawer" class="ghost tb-drawerbtn sidebar-toggle" type="button"
     aria-label="Toggle navigation sidebar" aria-controls="primarySidebar" aria-expanded="true"
     data-i18n-title="sidebarToggle" title="Show or hide navigation">
@@ -3307,7 +3310,7 @@
       <rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M9 3v18"></path>
     </svg>
   </button>
-  <div class="grow"></div>
+  <div class="grow studio-space"></div>
   <button id="btnMsgDrawer" class="ghost tb-drawerbtn utility-toggle" type="button"
     aria-label="Show or hide utilities" aria-controls="utilitySidebar" aria-expanded="true"
     data-i18n-title="utilityToggle" title="Show or hide utilities">
@@ -3317,7 +3320,7 @@
     <span class="tb-badge" id="msgBadge"></span>
   </button>
   <button id="btnShowFileMenu" class="ghost tb-drawerbtn show-file-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="showFileMenu">
-    <span data-i18n="showMenu">Show</span><span class="show-file-chevron" aria-hidden="true">⌄</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 5h7l2 2h9v12H3zM3 10h18"/></svg><span data-i18n="showMenu">Show</span><span class="show-file-chevron" aria-hidden="true">⌄</span>
   </button>
   <div class="workspace-nav" role="group" aria-label="Workspace">
     <button id="btnCompositor" class="ghost tb-drawerbtn compositor-button" type="button" aria-controls="panelSources" aria-expanded="false" data-i18n="compositorButton">Composer</button>
@@ -3450,6 +3453,12 @@
   <div class="left operator-main">
 
     <div class="studio" id="studio">
+      <div class="studio-tally" id="previewTally">
+        <b data-i18n="studioPreview">Preview</b><span id="previewSceneName"></span><small id="previewMode"></small>
+      </div>
+      <div class="studio-tally" id="programTally">
+        <b data-i18n="studioProgram">Program</b><span id="programSceneName"></span><small id="programMode" role="status"></small>
+      </div>
       <div class="studio-monitor studio-preview" role="group" aria-label="Preview">
         <div class="preview monitor-screen preview-screen" id="preview">
           <div class="pv-checker" id="pvChecker"></div>
@@ -3512,12 +3521,16 @@
           <button id="liveModeFade" type="button" data-live-transition="fade" data-i18n="liveFade">FADE</button>
         </div>
         <span class="live-mode-safety" id="liveModeSafety" aria-live="polite"></span>
+        <button id="deckSequence" type="button">Slideshow</button>
+        <button id="liveModeFollow" type="button">Auto Follow</button>
         <button id="liveModeTakeScene" class="primary live-mode-take-scene" type="button" data-i18n="liveTakeScene">TAKE SCENE</button>
         <button id="liveModeBlack" class="danger live-mode-black" type="button" data-i18n="programBlack">BLACK</button>
       </header>
       <div class="live-mode-rundown-strip">
         <span class="live-mode-cue-label live" data-i18n="liveLabel">LIVE</span><strong id="liveModeCueLive">—</strong>
         <span class="live-mode-cue-label next" data-i18n="badgeNext">NEXT</span><strong id="liveModeCueNext">—</strong>
+        <button id="followPanic" type="button" hidden></button>
+        <time id="liveCueTime" role="timer"></time>
         <button id="liveModeCueBack" type="button" data-i18n="operatorBack">BACK</button>
         <button id="liveModeCueGo" class="live-mode-cue-go" type="button" data-i18n="liveGoCue">GO CUE</button>
       </div>
@@ -3564,11 +3577,11 @@
           <label class="compositor-scene-select"><span data-i18n="canvasScene">Scene</span><select id="canvasSceneSelect" aria-label="Scene"></select></label>
           <div class="compositor-scene-actions">
             <button id="btnCanvasSceneAdd" class="ghost mini" type="button" data-i18n-title="newScene" title="New scene" aria-label="New scene">+</button>
-            <button id="btnCanvasSceneDuplicate" class="ghost mini" type="button" data-i18n-title="duplicate" title="Duplicate" aria-label="Duplicate scene">⧉</button>
+            <button id="btnCanvasSceneDuplicate" class="ghost mini" type="button" data-i18n-title="duplicate" title="Duplicate" aria-label="Duplicate scene"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 8h12v12H8zM15 5V3H3v12h2"/></svg></button>
             <button id="btnCanvasSceneDelete" class="ghost mini danger" type="button" data-i18n-title="delete" title="Delete" aria-label="Delete scene">✕</button>
           </div>
         </div>
-        <div class="compositor-head-actions"><button id="btnAddSource" class="primary" data-i18n="addSource">Add source</button><button id="btnCompositorClose" class="ghost mini" type="button" aria-label="Close canvas" title="Close canvas">✕</button></div>
+        <div class="compositor-head-actions"><button type="button" id="studioSequence" class="ghost">+ Slideshow</button><button id="btnAddSource" class="primary" data-i18n="addSource">Add source</button><button id="btnCompositorClose" class="ghost mini" type="button" aria-label="Close canvas" title="Close canvas">✕</button></div>
         <input type="file" id="sceneMediaFile" accept="image/*,video/*,application/pdf,.pdf" multiple hidden>
       </div>
       <div class="compositor-workspace">
@@ -3715,6 +3728,7 @@
                 <label class="wide"><span data-i18n="audioMonitoring">Audio monitoring</span><select id="inspLiveMonitoring"><option value="off" data-i18n="audioMonitorOff">Monitor off</option><option value="monitor-only" data-i18n="audioMonitorOnly">Monitor only</option><option value="monitor-and-output" data-i18n="audioMonitorAndOutput">Monitor and Program</option></select></label>
                 <label class="wide"><span data-i18n="volume">Volume</span><input type="range" id="inspLiveVolume" min="0" max="100" step="1" value="100"></label>
               </div>
+              <button type="button" id="editSequence" hidden>Slideshow</button>
               <div class="insp-type-controls video-transport" id="inspVideoWrap">
                 <div class="video-transport-head">
                   <strong data-i18n="mediaTransport">Media transport</strong>
@@ -3816,11 +3830,11 @@
         <aside class="compositor-audio" id="audioMixer" aria-label="Audio mixer">
           <div class="compositor-pane-head audio-mixer-head"><strong data-i18n="audioMixer">Audio mixer</strong><span id="audioMixerCount">0 sources</span><button id="btnAudioRefresh" class="ghost mini" type="button" data-i18n-title="refreshAudioDevices" title="Refresh audio devices">↻</button></div>
           <div class="audio-routing-grid">
-            <label><span data-i18n="programAudioRoute">Program audio route</span><select id="audioProgramRoute"></select></label>
+            <label><span data-i18n="programAudioRoute">Program audio route</span><select id="audioProgramRoute" data-i18n-title="audioRouteSafe" aria-describedby="audioRouteNote"></select></label>
             <label><span data-i18n="programAudioOutput">Program output device</span><select id="audioProgramDevice"></select></label>
             <label><span data-i18n="monitorAudioOutput">Monitoring device</span><select id="audioMonitorDevice"></select></label>
           </div>
-          <div class="audio-route-note" id="audioRouteNote" data-i18n="audioRouteSafe">Only one Program audio route can be active, preventing echo between outputs.</div>
+          <div class="audio-route-note" id="audioRouteNote" hidden data-i18n="audioRouteSafe">Only one Program audio route can be active, preventing echo between outputs.</div>
           <div class="audio-mixer-rows" id="audioMixerRows"></div>
           <div class="audio-mixer-empty" id="audioMixerEmpty" data-i18n="audioMixerEmpty">Add a video or audio input to mix its sound.</div>
         </aside>
@@ -4283,6 +4297,7 @@
       <main class="source-dialog-body">
         <div class="source-kind-grid" id="sourceKindGrid">
           <div class="source-kind-section-title"><strong data-i18n="sourceCategoryMedia">Media &amp; graphics</strong><span data-i18n="sourceCategoryMediaHint">Files, text and generated visual layers</span></div>
+          <button class="source-kind" id="newSequence"><span class="source-kind-icon">▶</span><span class="source-kind-copy"><strong>Slideshow</strong><span>Images + video · Loop</span></span></button>
           <button class="source-kind" data-source-kind="image"><span class="source-kind-icon">IMG</span><span class="source-kind-copy"><strong data-i18n="sourceImage">Image</strong><span data-i18n="sourceImageBody">PNG, JPEG, WebP, GIF or SVG.</span></span></button>
           <button class="source-kind" data-source-kind="video"><span class="source-kind-icon">VID</span><span class="source-kind-copy"><strong data-i18n="sourceVideo">Video</strong><span data-i18n="sourceVideoBody">Local video with loop and audio controls.</span></span></button>
           <button class="source-kind" data-source-kind="pdf"><span class="source-kind-icon">PDF</span><span class="source-kind-copy"><strong>PDF</strong><span data-i18n="sourcePdfBody">Show a selected page as a scene layer.</span></span></button>
@@ -4610,12 +4625,13 @@
     <button id="btnShowSave" class="ghost show-file-item" type="button" role="menuitem" data-testid="show-save-button"><span data-i18n="showSave">Save Show</span><kbd>⌘S</kbd></button>
     <button id="btnShowSaveAs" class="ghost show-file-item" type="button" role="menuitem" data-testid="show-save-as-button"><span data-i18n="showSaveAs">Save Show As…</span><kbd>⇧⌘S</kbd></button>
     <div class="show-file-divider"></div>
+    <button id="btnShowImport" class="ghost show-file-item" type="button" role="menuitem" data-i18n="showImport" data-testid="show-import-button">Import Show…</button>
+    <button id="btnShowExport" class="ghost show-file-item" type="button" role="menuitem" data-i18n="showExport" data-testid="show-export-button">Export Show…</button>
+    <div class="show-file-divider"></div>
     <button id="btnPreflight" class="ghost show-file-item" type="button" role="menuitem" data-i18n="preflight" data-testid="preflight-button">Preflight</button>
   </div>
   <div class="tb-menu" id="tbMenu" data-testid="topbar-overflow-menu" role="menu" aria-hidden="true">
     <div class="lang"><select id="langSel" data-i18n-title="languageTitle" title="Interface language"></select></div>
-    <button id="btnShowExport" class="ghost" data-i18n="showExport" data-testid="show-export-button">Export Show…</button>
-    <button id="btnShowImport" class="ghost" data-i18n="showImport" data-testid="show-import-button">Import Show…</button>
     <div class="tb-msep"></div>
     <button id="btnIdentify" class="ghost" data-i18n="identify" data-i18n-title="identifyTitle" title="Na svakom fizičkom ekranu prikaži veliki broj (3s)">Prepoznaj ekrane</button>
     <button id="btnFs" class="ghost" data-i18n="fsMenu" data-i18n-title="fsTitle" title="Pun ekran (F)">⛶ Pun ekran</button>
@@ -4707,6 +4723,8 @@
 <script src="src/screen-content/model.js"></script>
 <script src="src/compositor/model.js"></script>
 <script src="src/live-mode/model.js"></script>
+<script src="src/live-mode/sequence.js"></script>
+<script src="src/live-mode/monitor-transition.js"></script>
 <script src="src/live-mode/thumbnails.js"></script>
 <script src="src/compositor/media-transport.js"></script>
 <script src="src/live-input/consumer.js"></script>
@@ -4777,15 +4795,15 @@ const I18N = {
     lockLive:'Zaključaj program', lockTitle:'Štiti živ program: GO, RESET i preskakanje traže otključavanje; poruke i ±vreme rade', enterLiveMode:'Live režim', exitLiveMode:'Izađi iz Live',
     liveDeckKicker:'PERFORMANCE DECK', liveComposition:'Kompozicija', livePreviewFirst:'PRVO PREVIEW', liveDirect:'DIREKTNO', liveCut:'CUT', liveFade:'FADE', liveSafeStatus:'Klik priprema · TAKE pušta', liveDirectStatus:'Sličica pušta · naziv samo bira', liveTakeScene:'PUSTI SCENU', liveSelectedClip:'IZABRANI KLIP', liveTakeClip:'PUSTI KLIP', liveHideClip:'SKLONI KLIP', livePrevious:'PRETHODNA', liveNext:'SLEDEĆA', livePersistent:'PIN', livePersistentHint:'Sačuvaj ovaj red pri puštanju scene. PUSTI KLIP i dalje može da ga zameni.', liveLayer:'LEJER {n}', liveEmptyClip:'PRAZNO', liveNoClips:'Ova kompozicija još nema izvore.', liveGoCue:'GO CUE',
     liveSelectOnly:'Izaberi u Preview bez puštanja', liveClipHelp:'Sličica prati režim puštanja; naziv samo bira. Strelice pomeraju fokus, Enter/Space aktivira.', liveThumbnailUnavailable:'Pregled nije dostupan',
-    liveKeyboardHelp:'Deck: strelice pomeraju fokus · Enter/Space aktivira · naziv bira bez puštanja',
-    demoShow:'Učitaj konferencijski demo', identify:'Prepoznaj ekrane', identifyTitle:'Na svakom fizičkom ekranu prikaži veliki broj (3s)',
+    liveKeyboardHelp:'Strelice   Izbor      /      Enter   Aktiviraj      /      Page Up i Page Down   Slajdovi',
+    demoShow:'Učitaj demo', identify:'Prepoznaj ekrane', identifyTitle:'Na svakom fizičkom ekranu prikaži veliki broj (3s)',
     liveLabel:'U PROGRAMU', goNextOnly:'SLEDEĆI RED', goNextOnlyTitle:'Ide na sledeći red u rundown-u, bez obzira na izabrani red.', operatorBack:'NAZAD', operatorBackTitle:'Pripremi prethodni rundown red u Preview-u bez promene Programa', programBlack:'CRNO', programBlackStatus:'CRNO', liveControls:'Live kontrole', liveControlsHint:'Sekundarne komande i trenutno stanje rundown-a.', statusTitle:'IZLAZI · STATUS',
     stStage:'Ekran govornika', stServer:'Mrežni prikazi (OBS · Backstage · Signal)', stRemote:'Telefon daljinski', stApi:'API / Companion',
     badgeLive:'U PROGRAMU', badgeSelected:'IZABRANO', badgeNext:'SLEDI', badgeSkipped:'PRESKOČENO',
     goSelectedBtn:'KRENI ▶ {name}', goNextBtn:'SLEDEĆE ▶ {name}', goSelectedShort:'GO IZABRANO &nbsp;(N)', goAutoStart:'Auto-start na GO', goAutoTitle:'GO odmah pokreće tajmer novog reda',
     advanced:'Preview / Program', advancedTitle:'Preview/Program režija (Cut/Transition). Isključeno: sve ide direktno na Program.',
     compositionClose:'Zatvori', mappingInputSelection:'Izbor ulaza', mappingOutputTransform:'Mapiranje izlaza', mappingInputHint:'Izaberite tačne piksele iz kompozicionog canvasa.', mappingOutputHint:'Postavite površinu na fizički izlaz i korigujte geometriju.', mappingIdentify:'Označi', mappingTestPattern:'Test šara', mappingEnabled:'Vidljivo', mappingSolo:'Solo', mappingFlipX:'Okreni horizontalno', mappingFlipY:'Okreni vertikalno', mappingInputFull:'Ceo canvas', mappingOutputFull:'Popuni izlaz', mappingRotation:'Rotacija', mappingWarpMode:'Režim', mappingPerspective:'Perspektiva', mappingMesh:'Linearni mesh', mappingMeshColumns:'Mesh kolone', mappingMeshRows:'Mesh redovi', mappingPattern:'Šara', mappingPatternGrid:'Mreža', mappingPatternChecker:'Šahovnica', mappingPatternCrosshair:'Nišan', mappingLabels:'Nazivi površina', mappingMask:'Poligonska maska', mappingMaskEnabled:'Uključi masku', mappingMaskReset:'Vrati masku', mappingMaskHint:'Pomerajte poligonske tačke direktno na canvasu Mapiranje izlaza.', mappingBlendGamma:'Blend gama', mappingBlackLevel:'Nivo crne', mappingUnassignedOutput:'Draft bez izlaza', mappingFixAssignment:'površina je sačuvana kao draft i još nije poslata ni na jedan izlaz.', mappingFixMissingOutput:'jedan dodeljeni Output više ne postoji i biće preskočen.', mappingFixDisabledOutput:'jedan dodeljeni Output je isključen i biće preskočen.', mappingFixDirectOutput:'jedan dodeljeni Output je u Direct Program režimu i neće koristiti ovu površinu.', mappingFixWarp:'ispravite ukrštene ili nevažeće warp tačke pre primene.',
-    rundownBtn:'Rundown', sidebarToggle:'Prikaži ili sakrij navigaciju', utilityToggle:'Prikaži ili sakrij poruke, status i izlaze', msgOutBtn:'Poruke', settingsBtn:'Podešavanja', compositionButton:'Kompozicija', compositionOpen:'Otvori podešavanja kompozicije', compositionEyebrow:'CANVAS I MAPIRANJE PROJEKTORA', compositionTitle:'Kompozicija', compositionBody:'Napravite nezavisne canvase za LED zidove i opciono mapirajte delove canvasa na jedan ili više izlaza.', compositions:'Kompozicije', compositionNew:'Nova', compositionScenes:'Scene u ovoj kompoziciji', compositionSceneHint:'Nove scene napravljene u Composer-u pripadaju aktivnoj kompoziciji.', mappingCanvas:'Canvas za mapiranje', mappingSelected:'Izabrana površina', mappingAssigned:'Dodeljeni izlazi', canvasSettings:'Canvas', canvasSettingsHint:'Izvorni piksel prostor ove kompozicije', canvasWidth:'Širina', canvasHeight:'Visina', canvasCustomHint:'Za LED zid izaberite Custom i unesite tačne piksel dimenzije procesora.', projectorMapping:'Projektorske površine', mappingAdd:'Dodaj površinu', mappingName:'Naziv površine', mappingOutput:'Izlazna destinacija', mappingOutputs:'Mapirani izlazi', mappingOutputsHint:'Pošaljite ovu površinu na jedan ili više mapiranih izlaza. Direktni izlazi ostaju nepromenjeni.', mappingBlend:'Soft-edge preklapanje', mappingLeft:'Levo', mappingRight:'Desno', mappingTop:'Gore', mappingBottom:'Dole', mappingEmpty:'Dodajte površinu. Možete je sačuvati kao draft ili poslati na više mapiranih izlaza.', mappingWarp:'Corner pin', mappingWarpHint:'Pomerite četiri ključne tačke da slika legne na nepravilnu površinu.', mappingWarpEnabled:'Uključi deformaciju', mappingTopLeft:'Gore levo', mappingTopRight:'Gore desno', mappingBottomLeft:'Dole levo', mappingBottomRight:'Dole desno', mappingGridLive:'Prikaži kalibracionu mrežu na izlazu', mappingColumns:'Kolone', mappingRows:'Redovi', mappingResetWarp:'Vrati uglove', compositionSaved:'Podešavanja kompozicije čuvaju se sa show-om.', mappingApply:'Primeni mapiranje na izlaze', save:'Sačuvaj', compactMode:'Kompaktan režim', compactTitle:'Fokusirani operater: Program, GO i poruka; kontrole tajmera su u Podešavanjima.', fsMenu:'⛶ Pun ekran', closeMenu:'✕ Zatvori izlaz',
+    rundownBtn:'Rundown', sidebarToggle:'Prikaži ili sakrij navigaciju', utilityToggle:'Prikaži ili sakrij poruke, status i izlaze', msgOutBtn:'Poruke', settingsBtn:'Podešavanja', compositionButton:'Platno', compositionOpen:'Otvori podešavanja kompozicije', compositionEyebrow:'CANVAS I MAPIRANJE PROJEKTORA', compositionTitle:'Kompozicija', compositionBody:'Napravite nezavisne canvase za LED zidove i opciono mapirajte delove canvasa na jedan ili više izlaza.', compositions:'Kompozicije', compositionNew:'Nova', compositionScenes:'Scene u ovoj kompoziciji', compositionSceneHint:'Nove scene napravljene u Composer-u pripadaju aktivnoj kompoziciji.', mappingCanvas:'Canvas za mapiranje', mappingSelected:'Izabrana površina', mappingAssigned:'Dodeljeni izlazi', canvasSettings:'Canvas', canvasSettingsHint:'Izvorni piksel prostor ove kompozicije', canvasWidth:'Širina', canvasHeight:'Visina', canvasCustomHint:'Za LED zid izaberite Custom i unesite tačne piksel dimenzije procesora.', projectorMapping:'Projektorske površine', mappingAdd:'Dodaj površinu', mappingName:'Naziv površine', mappingOutput:'Izlazna destinacija', mappingOutputs:'Mapirani izlazi', mappingOutputsHint:'Pošaljite ovu površinu na jedan ili više mapiranih izlaza. Direktni izlazi ostaju nepromenjeni.', mappingBlend:'Soft-edge preklapanje', mappingLeft:'Levo', mappingRight:'Desno', mappingTop:'Gore', mappingBottom:'Dole', mappingEmpty:'Dodajte površinu. Možete je sačuvati kao draft ili poslati na više mapiranih izlaza.', mappingWarp:'Corner pin', mappingWarpHint:'Pomerite četiri ključne tačke da slika legne na nepravilnu površinu.', mappingWarpEnabled:'Uključi deformaciju', mappingTopLeft:'Gore levo', mappingTopRight:'Gore desno', mappingBottomLeft:'Dole levo', mappingBottomRight:'Dole desno', mappingGridLive:'Prikaži kalibracionu mrežu na izlazu', mappingColumns:'Kolone', mappingRows:'Redovi', mappingResetWarp:'Vrati uglove', compositionSaved:'Podešavanja kompozicije čuvaju se sa show-om.', mappingApply:'Primeni mapiranje na izlaze', save:'Sačuvaj', compactMode:'Kompaktan režim', compactTitle:'Fokusirani operater: Program, GO i poruka; kontrole tajmera su u Podešavanjima.', fsMenu:'⛶ Pun ekran', closeMenu:'✕ Zatvori izlaz',
     inspTitle:'Izvor', inspOpacity:'Prozirnost', inspFitTitle:'Kako medij popunjava kutiju',
     textLayout:'Tipografija i raspored', textLayoutHint:'Precizna kontrola čitljivosti, obruba i senke teksta.', lineHeight:'Prored', letterSpacing:'Razmak slova', textTransform:'Veličina slova', textCaseAsTyped:'Kako je uneto', textCaseUpper:'VELIKA SLOVA', textCaseLower:'mala slova', textPadding:'Unutrašnji razmak', textOutline:'Debljina obruba', outlineColor:'Boja obruba', textShadow:'Senka teksta', shadowColor:'Boja senke', shadowBlur:'Zamućenje', shadowX:'Senka X', shadowY:'Senka Y',
     colorFill:'Ispuna boje', colorFillHint:'Jednobojna ili gradijentna pozadina za canvas i grafiku.', fillType:'Tip ispune', fillSolid:'Puna boja', fillLinear:'Linearni gradijent', fillRadial:'Radijalni gradijent', colorPrimary:'Primarna boja', colorSecondary:'Sekundarna boja', gradientAngle:'Ugao', gradientCenterX:'Centar X', gradientCenterY:'Centar Y',
@@ -4816,7 +4834,7 @@ const I18N = {
     rundown:'RUNDOWN', showStart:'Start', notePh:'Beleška (opciono)…', nowNextOut:'NOW/NEXT na ekranu',
     cueImport:'Uvoz', cueExport:'CSV', cueImportTitle:'Uvezi CSV / nalepi iz Excel-a ili Sheets-a (naziv, trajanje, beleška)', cueExportTitle:'Izvezi rundown kao CSV', cueImportNone:'Nijedan red nije prepoznat. Format: naziv, trajanje (10:00), beleška',
     cueNew:'NOVA STAVKA', cueNewTitle:'Napravi novu stavku rasporeda', cueAdd:'DODAJ U RASPORED', cueNewEditor:'Nova stavka rasporeda',
-    cueEditSelected:'UREDI IZABRANO', cueEditor:'Editor stavke', cueEditorTitle:'Otvori editor izabrane tačke', cueSaveSelected:'Sačuvaj izabrano',
+    cueEditSelected:'UREDI', cueEditor:'Editor stavke', cueEditorTitle:'Otvori editor izabrane tačke', cueSaveSelected:'Sačuvaj izabrano',
     cueLtAutomation:'Automatizacija potpisa', cueLtCompanyPh:'Kompanija', cueLtSessionPh:'Naziv sesije', cueLtSegmentPh:'Naziv segmenta', cueLtCustomPh:'Dodatni tekst',
     cueLtTemplate:'Template', cueLtUseActive:'Aktivni template', cueLtMissingTemplate:'Nedostupan template', cueLtDelay:'Kašnjenje (ms)', cueLtDuration:'Trajanje (ms)', cueLtAuto:'Auto TAKE na GO', cueLtHideBefore:'Skloni pre sledećeg GO', cueLtNoRepeat:'Ne ponavljaj istog govornika/template',
     recoveryEyebrow:'OPORAVAK SHOW-A', recoveryTitle:'Pronađen je show posle neočekivanog prekida', recoveryBody:'Izaberi bezbednu verziju za nastavak. Tajmer će biti pauziran, a izlazi, poruka i potpis neće biti automatski pušteni.',
@@ -4873,7 +4891,7 @@ const I18N = {
     start:'START', pause:'PAUZA', clockBtn:'SAT',
     outLive:'EKRAN ŽIV', outClosed:'EKRAN ZATVOREN', screenTag:'EKRAN', controlTag:'kontrola',
     netOff:'server nije pokrenut', netStarting:'pokrećem…', live:'uživo', deviceOne:'uređaj', deviceMany:'uređaja', connected:'povezano',
-    shortcuts:'<kbd>Space</kbd> start/pauza · <kbd>R</kbd> reset · <kbd>N</kbd> sledeći · <kbd>↑↓</kbd> ±1m · <kbd>←→</kbd> ±10s · <kbd>B</kbd> blackout · <kbd>F</kbd> pun ekran · <kbd>M</kbd> poruka · <kbd>C</kbd> obriši poruku'
+    shortcuts:'<kbd>Space</kbd> Tajmer　 <kbd>N</kbd> Sledeći　 <kbd>B</kbd> Crno　 <kbd>F</kbd> Ceo ekran'
   },
   en: {
     outLabel:'Output to', displayTitle:'Monitor for the output screen', sendScreen:'Send to screen', outputRouting:'Outputs',
@@ -4890,15 +4908,15 @@ const I18N = {
     lockLive:'Lock Live', lockTitle:'Protects the live show: GO, RESET and skip require unlocking; messages and ±time still work', enterLiveMode:'Live Mode', exitLiveMode:'Exit Live',
     liveDeckKicker:'PERFORMANCE DECK', liveComposition:'Composition', livePreviewFirst:'PREVIEW FIRST', liveDirect:'DIRECT', liveCut:'CUT', liveFade:'FADE', liveSafeStatus:'Click prepares · TAKE plays', liveDirectStatus:'Thumbnail plays · name selects', liveTakeScene:'TAKE SCENE', liveSelectedClip:'SELECTED CLIP', liveTakeClip:'TAKE CLIP', liveHideClip:'HIDE CLIP', livePrevious:'PREVIOUS', liveNext:'NEXT', livePersistent:'PIN', livePersistentHint:'Keep this row when launching a scene. TAKE CLIP can still replace it.', liveLayer:'LAYER {n}', liveEmptyClip:'EMPTY', liveNoClips:'This composition has no sources yet.', liveGoCue:'GO CUE',
     liveSelectOnly:'Select in Preview without playing', liveClipHelp:'Thumbnail follows trigger mode; name only selects. Arrows move focus, Enter/Space activates.', liveThumbnailUnavailable:'Preview unavailable',
-    liveKeyboardHelp:'Deck: arrows move focus · Enter/Space activates · name selects without playing',
-    demoShow:'Load conference demo', identify:'Identify displays', identifyTitle:'Show a big number on every physical display (3s)',
+    liveKeyboardHelp:'Arrows   Select      /      Enter   Trigger      /      Page Up & Page Down   Slides',
+    demoShow:'Load demo', identify:'Identify displays', identifyTitle:'Show a big number on every physical display (3s)',
     liveLabel:'LIVE', goNextOnly:'NEXT ROW', goNextOnlyTitle:'Advances to the next rundown row, regardless of the selected row.', operatorBack:'BACK', operatorBackTitle:'Prepare the previous rundown item in Preview without changing Program', programBlack:'BLACK', programBlackStatus:'BLACK', liveControls:'Live controls', liveControlsHint:'Secondary commands and current rundown status.', statusTitle:'OUTPUTS · STATUS',
     stStage:'Speaker screen', stServer:'Network views (OBS · Backstage · Signal)', stRemote:'Phone remote', stApi:'API / Companion',
     badgeLive:'LIVE', badgeSelected:'SELECTED', badgeNext:'NEXT', badgeSkipped:'SKIPPED',
     goSelectedBtn:'GO ▶ {name}', goNextBtn:'NEXT ▶ {name}', goSelectedShort:'GO SELECTED &nbsp;(N)', goAutoStart:'Auto-start on GO', goAutoTitle:'GO immediately starts the new item timer',
     advanced:'Preview / Program', advancedTitle:'Preview/Program workflow (Cut/Transition). Off: everything goes straight to Program.',
     compositionClose:'Close', mappingInputSelection:'Input Selection', mappingOutputTransform:'Output Mapping', mappingInputHint:'Choose the exact pixels from the composition canvas.', mappingOutputHint:'Place the surface on the physical output and correct its geometry.', mappingIdentify:'Identify', mappingTestPattern:'Test pattern', mappingEnabled:'Visible', mappingSolo:'Solo', mappingFlipX:'Flip horizontal', mappingFlipY:'Flip vertical', mappingInputFull:'Use full canvas', mappingOutputFull:'Fit output', mappingRotation:'Rotation', mappingWarpMode:'Mode', mappingPerspective:'Perspective', mappingMesh:'Linear mesh', mappingMeshColumns:'Mesh columns', mappingMeshRows:'Mesh rows', mappingPattern:'Pattern', mappingPatternGrid:'Grid', mappingPatternChecker:'Checker', mappingPatternCrosshair:'Crosshair', mappingLabels:'Surface labels', mappingMask:'Polygon mask', mappingMaskEnabled:'Enable mask', mappingMaskReset:'Reset mask', mappingMaskHint:'Drag polygon points directly on the Output Mapping canvas.', mappingBlendGamma:'Blend gamma', mappingBlackLevel:'Black level', mappingUnassignedOutput:'Draft without output', mappingFixAssignment:'this surface is saved as a draft and is not routed to an output yet.', mappingFixMissingOutput:'one assigned Output no longer exists and will be skipped.', mappingFixDisabledOutput:'one assigned Output is off and will be skipped.', mappingFixDirectOutput:'one assigned Output is in Direct Program mode and will not use this surface.', mappingFixWarp:'correct crossed or invalid warp points before applying.',
-    rundownBtn:'Rundown', sidebarToggle:'Show or hide navigation', utilityToggle:'Show or hide messages, status and outputs', msgOutBtn:'Message', settingsBtn:'Settings', compositionButton:'Composition', compositionOpen:'Open composition settings', compositionEyebrow:'CANVAS & PROJECTOR MAPPING', compositionTitle:'Composition', compositionBody:'Build independent canvases for LED walls and optionally map canvas regions to one or more outputs.', compositions:'Compositions', compositionNew:'New', compositionScenes:'Scenes in this composition', compositionSceneHint:'New scenes created in Composer belong to the active composition.', mappingCanvas:'Mapping canvas', mappingSelected:'Selected surface', mappingAssigned:'Assigned outputs', canvasSettings:'Canvas', canvasSettingsHint:'Native pixel space for this composition', canvasWidth:'Width', canvasHeight:'Height', canvasCustomHint:'Use Custom for the exact processor or LED wall pixel dimensions.', projectorMapping:'Projector surfaces', mappingAdd:'Add surface', mappingName:'Surface name', mappingOutput:'Output destination', mappingOutputs:'Mapped outputs', mappingOutputsHint:'Send this surface to one or more mapped outputs. Direct outputs remain unchanged.', mappingBlend:'Soft-edge overlap', mappingLeft:'Left', mappingRight:'Right', mappingTop:'Top', mappingBottom:'Bottom', mappingEmpty:'Add a surface. It can stay as a draft or feed several mapped outputs.', mappingWarp:'Corner pin', mappingWarpHint:'Move four key points to fit an irregular projection surface.', mappingWarpEnabled:'Enable warp', mappingTopLeft:'Top left', mappingTopRight:'Top right', mappingBottomLeft:'Bottom left', mappingBottomRight:'Bottom right', mappingGridLive:'Show calibration grid on output', mappingColumns:'Columns', mappingRows:'Rows', mappingResetWarp:'Reset corners', compositionSaved:'Composition settings are saved with this show.', mappingApply:'Apply mapping to outputs', save:'Save', compactMode:'Compact mode', compactTitle:'Focused operator: Program, GO and message; timer controls are in Settings.', fsMenu:'⛶ Fullscreen', closeMenu:'✕ Close output',
+    rundownBtn:'Rundown', sidebarToggle:'Show or hide navigation', utilityToggle:'Show or hide messages, status and outputs', msgOutBtn:'Message', settingsBtn:'Settings', compositionButton:'Canvas', compositionOpen:'Open composition settings', compositionEyebrow:'CANVAS & PROJECTOR MAPPING', compositionTitle:'Composition', compositionBody:'Build independent canvases for LED walls and optionally map canvas regions to one or more outputs.', compositions:'Compositions', compositionNew:'New', compositionScenes:'Scenes in this composition', compositionSceneHint:'New scenes created in Composer belong to the active composition.', mappingCanvas:'Mapping canvas', mappingSelected:'Selected surface', mappingAssigned:'Assigned outputs', canvasSettings:'Canvas', canvasSettingsHint:'Native pixel space for this composition', canvasWidth:'Width', canvasHeight:'Height', canvasCustomHint:'Use Custom for the exact processor or LED wall pixel dimensions.', projectorMapping:'Projector surfaces', mappingAdd:'Add surface', mappingName:'Surface name', mappingOutput:'Output destination', mappingOutputs:'Mapped outputs', mappingOutputsHint:'Send this surface to one or more mapped outputs. Direct outputs remain unchanged.', mappingBlend:'Soft-edge overlap', mappingLeft:'Left', mappingRight:'Right', mappingTop:'Top', mappingBottom:'Bottom', mappingEmpty:'Add a surface. It can stay as a draft or feed several mapped outputs.', mappingWarp:'Corner pin', mappingWarpHint:'Move four key points to fit an irregular projection surface.', mappingWarpEnabled:'Enable warp', mappingTopLeft:'Top left', mappingTopRight:'Top right', mappingBottomLeft:'Bottom left', mappingBottomRight:'Bottom right', mappingGridLive:'Show calibration grid on output', mappingColumns:'Columns', mappingRows:'Rows', mappingResetWarp:'Reset corners', compositionSaved:'Composition settings are saved with this show.', mappingApply:'Apply mapping to outputs', save:'Save', compactMode:'Compact mode', compactTitle:'Focused operator: Program, GO and message; timer controls are in Settings.', fsMenu:'⛶ Fullscreen', closeMenu:'✕ Close output',
     inspTitle:'Source', inspOpacity:'Opacity', inspFitTitle:'How media fills the box',
     textLayout:'Typography & layout', textLayoutHint:'Fine control over text readability, outline and shadow.', lineHeight:'Line height', letterSpacing:'Letter spacing', textTransform:'Letter case', textCaseAsTyped:'As typed', textCaseUpper:'UPPERCASE', textCaseLower:'lowercase', textPadding:'Inner padding', textOutline:'Outline width', outlineColor:'Outline color', textShadow:'Text shadow', shadowColor:'Shadow color', shadowBlur:'Blur', shadowX:'Shadow X', shadowY:'Shadow Y',
     colorFill:'Color fill', colorFillHint:'Use a solid, linear or radial canvas and graphic background.', fillType:'Fill type', fillSolid:'Solid color', fillLinear:'Linear gradient', fillRadial:'Radial gradient', colorPrimary:'Primary color', colorSecondary:'Secondary color', gradientAngle:'Angle', gradientCenterX:'Center X', gradientCenterY:'Center Y',
@@ -4929,7 +4947,7 @@ const I18N = {
     rundown:'RUNDOWN', showStart:'Start', notePh:'Note (optional)…', nowNextOut:'NOW/NEXT on screen',
     cueImport:'Import', cueExport:'CSV', cueImportTitle:'Import CSV / paste from Excel or Sheets (name, duration, note)', cueExportTitle:'Export rundown as CSV', cueImportNone:'No rows recognized. Format: name, duration (10:00), note',
     cueNew:'NEW ITEM', cueNewTitle:'Create a new rundown item', cueAdd:'ADD TO RUNDOWN', cueNewEditor:'New rundown item',
-    cueEditSelected:'EDIT SELECTED', cueEditor:'Item editor', cueEditorTitle:'Open editor for the selected item', cueSaveSelected:'Save selected',
+    cueEditSelected:'EDIT', cueEditor:'Item editor', cueEditorTitle:'Open editor for the selected item', cueSaveSelected:'Save selected',
     cueLtAutomation:'Lower third automation', cueLtCompanyPh:'Company', cueLtSessionPh:'Session title', cueLtSegmentPh:'Segment title', cueLtCustomPh:'Custom text',
     cueLtTemplate:'Template', cueLtUseActive:'Active template', cueLtMissingTemplate:'Unavailable template', cueLtDelay:'Delay (ms)', cueLtDuration:'Duration (ms)', cueLtAuto:'Auto TAKE on GO', cueLtHideBefore:'Hide before next GO', cueLtNoRepeat:'Skip repeated speaker/template',
     recoveryEyebrow:'SHOW RECOVERY', recoveryTitle:'A show was found after an unexpected shutdown', recoveryBody:'Choose the safe version to continue. The timer will be paused, and outputs, messages and lower thirds will not go live automatically.',
@@ -4986,7 +5004,7 @@ const I18N = {
     start:'START', pause:'PAUSE', clockBtn:'CLOCK',
     outLive:'SCREEN LIVE', outClosed:'SCREEN CLOSED', screenTag:'SCREEN', controlTag:'control',
     netOff:'server not running', netStarting:'starting…', live:'live', deviceOne:'device', deviceMany:'devices', connected:'connected',
-    shortcuts:'<kbd>Space</kbd> start/pause · <kbd>R</kbd> reset · <kbd>N</kbd> next · <kbd>↑↓</kbd> ±1m · <kbd>←→</kbd> ±10s · <kbd>B</kbd> blackout · <kbd>F</kbd> fullscreen · <kbd>M</kbd> message · <kbd>C</kbd> clear message'
+    shortcuts:'<kbd>Space</kbd> Timer　 <kbd>N</kbd> Go next　 <kbd>B</kbd> Black　 <kbd>F</kbd> Fullscreen'
   }
 };
 if (window.PT_I18N){
@@ -5027,6 +5045,10 @@ function applyLang(){
   document.querySelectorAll('[data-i18n-title]').forEach(el => el.title = t(el.dataset.i18nTitle));
   document.querySelectorAll('[data-i18n-html]').forEach(el => el.innerHTML = t(el.dataset.i18nHtml));
   buildLanguageSelect();
+  $('btnAbout').textContent=lang==='sr'?'Pomoć / O programu':'Help / About';
+  $('newSequence').querySelector('.source-kind-copy span').textContent=lang==='sr'?'Slike i video · Petlja':'Images + video · Loop';
+  $('liveModePrevious').title=lang==='sr'?'Prethodna scena u pripremi':'Preview previous scene';
+  $('liveModeNext').title=lang==='sr'?'Sledeća scena u pripremi':'Preview next scene';
   if(typeof setConferenceLiveMode==='function') setConferenceLiveMode(!!conferenceLiveMode);
   if(typeof updateSourceInspectorToggle==='function') updateSourceInspectorToggle();
   updateUtilityToggle();
@@ -5183,6 +5205,8 @@ function ensureProgramState(){
 }
 function pushProgramState(st=outputSnapshot(S)){
   programState=cloneState(st);
+  fitMonitorCanvas($('program'));
+  window.studioFollow?.prune();
   api.sendState(programState);
   refreshLayerProgramIndicators();
   if(typeof renderLiveModeWorkspace==='function'&&conferenceLiveMode) renderLiveModeWorkspace();
@@ -5198,10 +5222,14 @@ function copyVideoTransportState(target,source){
   return target;
 }
 function prepareVideoLayerForTake(targetLayer,sourceLayer,now=Date.now()){
+  if(targetLayer?.slideList){
+    ShowSlateSequence.start(targetLayer,ShowSlateSequence.now());
+    return targetLayer;
+  }
   if(!targetLayer||targetLayer.type!=='video')return targetLayer;
   const source=sourceLayer||targetLayer;
-  const element=monitorVideoElement('pv',source);
-  const duration=PTMEDIA.mediaDuration(element);
+  const element=sourceLayer?monitorVideoElement('pv',source):null;
+  const duration=PTMEDIA.mediaDuration(element)||targetLayer.sourceDuration||0;
   if(targetLayer.restartOnTake!==false){
     Object.assign(targetLayer,PTCOMP.mediaTransportCommand(targetLayer,'restart',{now,duration}));
   }else{
@@ -5217,7 +5245,7 @@ function prepareVideoSceneForTake(next,now=Date.now()){
   const previewScene=activeScene(S),nextScene=activeScene(next);
   if(!previewScene||!nextScene)return next;
   (nextScene.layers||[]).forEach(target=>{
-    if(target.type!=='video')return;
+    if(target.type!=='video'&&!target.slideList)return;
     const source=(previewScene.layers||[]).find(layer=>layer.id===target.id)||target;
     prepareVideoLayerForTake(target,source,now);
   });
@@ -5243,17 +5271,45 @@ function programPatch(keys){
   });
   return next;
 }
+// The preview copy of a playlist is intentionally parked at item 1. Only
+// TAKE may restart it. Ordinary edits must not overwrite the Program clock.
+const SLIDE_RUNTIME_KEYS=['type','src','mime','sourceBytes','sourceStorage','sourcePortable',
+  'sourceWidth','sourceHeight','sourceDuration',...VIDEO_TRANSPORT_STATE_KEYS];
+function listDefinition(list){
+  const {anchor,index,playing,position,ended,order,shuffleSeed,waiting,...definition}=list;
+  return definition;
+}
+function preserveProgramRuntime(next,{takeContent=false}={}){
+  if(!programState)return next;
+  next.blackout=!!programState.blackout;
+  const scene=activeScene(next);
+  if(takeContent||!scene||scene.id!==activeScene(programState)?.id)return next;
+  for(const target of scene.layers||[]){
+    if(!target.slideList)continue;
+    const live=findProgramLayer(target,programState,scene.id);
+    if(!live?.slideList||JSON.stringify(listDefinition(live.slideList))!==JSON.stringify(listDefinition(target.slideList)))continue;
+    target.slideList=cloneState(live.slideList);
+    for(const key of SLIDE_RUNTIME_KEYS)target[key]=live[key];
+  }
+  return next;
+}
 function send(forceProgram=false,options={}){
   S.cues=cues;
   S.currentCue=currentCue;
   S.lang=lang;
-  if(Array.isArray(options.only)&&!S.studioDirect){
+  if(Array.isArray(options.only)){
     if(forceProgram) pushProgramState(programPatch(options.only));
   }else if(S.studioDirect || forceProgram){
     const next=outputSnapshot(S);
     if(options.transition==='cut')next.sceneFadeMs=0;
     if(contentItems.length&&programState&&!options.takeContent) next.activeSceneId=programState.activeSceneId;
-    if(options.takeContent){prepareVideoSceneForTake(next);prepareLowerThirdSceneForTake(next,ensureProgramState());}
+    preserveProgramRuntime(next,options);
+    if(options.takeContent){
+      window.studioFollow?.cancel();
+      prepareVideoSceneForTake(next);
+      prepareLowerThirdSceneForTake(next,ensureProgramState());
+      if(conferenceLiveMode&&window.studioFollow)window.studioFollow.onCue(activeScene(next));
+    }
     pushProgramState(next);
   }
   saveSettings();
@@ -5281,6 +5337,11 @@ function comparableProgramLayer(layer){
   delete copy.programSourceLayerId;
   delete copy.programSourceSceneId;
   delete copy.programLiveRow;
+  delete copy.programFollowId;
+  if(copy.slideList){
+    copy.slideList=listDefinition(copy.slideList);
+    for(const key of SLIDE_RUNTIME_KEYS)delete copy[key];
+  }
   return JSON.stringify(copy);
 }
 function findProgramLayer(layer, state=ensureProgramState(), sourceSceneId=S.activeSceneId){
@@ -5353,6 +5414,8 @@ function takeSelectedLayer({allowDirect=false}={}){
   if(layer.type==='video')videoTransportTarget='both';
   monitorSceneKeys={pv:'',pg:''};
   renderStage('pv',S,Date.now());
+  renderStage('pg',programState,Date.now());
+  syncProgramVideoAudio();
   saveSettings();
   updateStudioButtons();
   publishControlStatus();
@@ -5402,11 +5465,32 @@ function setProgramBlackout(flag){
   updateStudioButtons();
   publishControlStatus();
 }
+// These labels belong to the controller only. Never draw them on a video frame.
+function refreshTallies(program){
+  const preview=activeScene(S),onAir=activeScene(program);
+  const mixed=onAir?.layers?.some(l=>l.visible!==false&&l.programSourceSceneId&&l.programSourceSceneId!==onAir.id);
+  const direct=conferenceLiveMode?liveModePreferences.triggerMode==='direct':S.studioDirect;
+  const sr=lang==='sr',black=!!program.blackout;
+  const write=(id,text)=>{const el=$(id);if(el.textContent!==text)el.textContent=text;};
+  write('previewSceneName',preview?.name||'—');
+  write('programSceneName',(onAir?.name||'—')+(mixed?' · MIX':''));
+  write('previewMode',direct?t('liveDirect'):(sr?'PRIPREMA':'PREVIEW FIRST'));
+  const outputs=Number($('outputRouteBadge').textContent)||0;
+  write('programMode',black?'BLACK':outputs?(sr?'IZLAZI ':'OUTPUTS ')+outputs:(sr?'BEZ IZLAZA':'NO OUTPUT'));
+  $('previewTally').classList.toggle('is-direct',direct);
+  $('programTally').classList.toggle('is-black',black);
+  for(const id of ['btnFadeBlack','liveModeBlack']){
+    const button=$(id);
+    button.classList.toggle('on',black);
+    if(button.getAttribute('aria-pressed')!==String(black))button.setAttribute('aria-pressed',String(black));
+    write(id,black?(sr?'VRATI':'RESTORE'):t('programBlack'));
+  }
+}
 function updateStudioButtons(){
   if($('chkDirectProgram')) $('chkDirectProgram').checked=!!S.studioDirect;
   const p=ensureProgramState();
   if($('bdgPreview')) $('bdgPreview').textContent=S.studioDirect?t('directProgram'):t('previewReady');
-  if($('btnFadeBlack')) $('btnFadeBlack').classList.toggle('on',!!p.blackout);
+  refreshTallies(p);
   updateLayerProgramControls();
 }
 
@@ -5453,6 +5537,32 @@ function startPause(forceProgram=false){
   send(true,{only:PROGRAM_TIMER_KEYS}); updateButtons();
 }
 function reset(forceProgram=false){ if(lockBlocked()) return; logClose(); S.running=false; S.remMs=S.durationMs; S.elapsedMs=0; zeroFired=false; send(true,{only:PROGRAM_TIMER_KEYS}); updateButtons(); }
+// An independent timer ends the rundown item and updates Program in one operation.
+function startStandaloneTimer(ms){
+  if(!Number.isSafeInteger(ms)||ms<=0||lockBlocked())return false;
+  const cue=cues[currentCue];
+  clearScheduledLowerThirdAuto();
+  logClose();
+  if(cue?.status==='live'){
+    cue.actualEnd=Date.now();
+    cue.actualDurationMs=Number.isFinite(cue.actualStart)?cue.actualEnd-cue.actualStart:null;
+    cue.status='completed';
+  }
+  currentCue=-1;S.goTransaction=null;
+  S.mode='countdown';S.durationMs=ms;S.remMs=ms;S.running=false;
+  S.elapsedMs=0;S.endAt=0;S.startAt=0;zeroFired=false;
+  saveCues();setModeTabs();
+  send(true,{only:[...PROGRAM_TIMER_KEYS,...PROGRAM_RUNDOWN_KEYS,'goTransaction']});
+  renderCues();updateButtons();updateLiveInfo();updateGoLabel();
+  return true;
+}
+function readOperatorDuration(field){
+  const ms=parseTime(field.value);
+  field.setCustomValidity(ms>0?'':lang==='sr'?'Unesi minute ili m:ss, npr. 1:30.':'Enter minutes or m:ss, e.g. 1:30.');
+  if(!field.reportValidity())return null;
+  return ms;
+}
+for(const field of [$('durInput'),$('inspTimerDuration')])field?.addEventListener('input',()=>field.setCustomValidity(''));
 function setDuration(ms,forceProgram=false){ S.mode='countdown'; S.durationMs=ms; S.remMs=ms; S.running=false; zeroFired=false; setModeTabs(); send(true,{only:PROGRAM_TIMER_KEYS}); updateButtons(); }
 function adjust(sec,forceProgram=false){
   if(S.mode!=='countdown') return;
@@ -5621,6 +5731,10 @@ function bindMonitorVideo(video,layer,prefix){
     volume:(webAudioOwnsPreview||webAudioOwnsProgram)?1:Math.max(0,Math.min(1,Number(layer.volume??1))),
     sinkId:previewAudio?String(S.monitorAudioDeviceId||''):''
   });
+  if(prefix==='pg'&&!video.dataset.pairListener){
+    video.dataset.pairListener='1';
+    video.addEventListener('playing',syncPairedVideoPlayback);
+  }
   video.dataset.mediaRuntimeSignature=signature;
 }
 function syncMonitorVideoRuntime(prefix,st,layers){
@@ -5636,7 +5750,7 @@ function renderMonitorScene(prefix, st){
   const root=$(prefix+'Scene');
   if(!root) return;
   const scene=activeScene(st);
-  const layers=(scene && Array.isArray(scene.layers)) ? scene.layers.filter(l=>l && l.visible!==false) : [];
+  const layers=(scene && Array.isArray(scene.layers)) ? scene.layers.filter(l=>l && l.visible!==false&&!(l.slideList?.ended&&l.slideList.hideAtEnd)) : [];
   const key=JSON.stringify(layers.map(l=>({
     id:l.id,type:l.type,name:l.name,src:l.src,thumbnail:l.thumbnail,text:l.text,sourceName:l.sourceName,page:l.page,
     inputId:l.inputId,x:l.x,y:l.y,w:l.w,h:l.h,rotation:l.rotation,opacity:l.opacity,fit:l.fit,color:l.color,bg:l.bg,
@@ -5646,10 +5760,12 @@ function renderMonitorScene(prefix, st){
     fontSize:l.fontSize,fontFamily:l.fontFamily,fontWeight:l.fontWeight,textAlign:l.textAlign,verticalAlign:l.verticalAlign,italic:l.italic,underline:l.underline,
     lineHeight:l.lineHeight,letterSpacing:l.letterSpacing,textTransform:l.textTransform,textPadding:l.textPadding,strokeWidth:l.strokeWidth,strokeColor:l.strokeColor,
     shadowEnabled:l.shadowEnabled,shadowColor:l.shadowColor,shadowBlur:l.shadowBlur,shadowX:l.shadowX,shadowY:l.shadowY,page:l.page,
+    slideIndex:l.slideList?.index,
     sel:(prefix==='pv' && l.id===selectedLayerId)
   })));
   if(key===monitorSceneKeys[prefix]){syncMonitorVideoRuntime(prefix,st,layers);return;}
   monitorSceneKeys[prefix]=key;
+  const applySlideTransition=prefix==='pg'?window.ShowSlateMonitorTransition?.prepare(root,layers):null;
   const previousMedia=[...root.querySelectorAll('video,audio')];
   const reusableVideos=new Map(previousMedia.filter(media=>media.tagName==='VIDEO'&&!media.srcObject)
     .map(media=>[String(media.closest('.pv-scene-layer')?.dataset.layerId||''),media]));
@@ -5697,6 +5813,7 @@ function renderMonitorScene(prefix, st){
   });
   previousMedia.filter(media=>!retainedMedia.has(media)).forEach(releaseMonitorMedia);
   root.replaceChildren(fragment);
+  applySlideTransition?.();
   if(prefix==='pv'){
     const selected=layers.find(layer=>layer.id===selectedLayerId&&layer.type!=='audio');
     if(selected){
@@ -5789,7 +5906,18 @@ function renderStage(prefix, st, now){
   return r;
 }
 
+// A minimized Windows controller can receive no animation frames. Keep the
+// transport in sync without running layout or drawing scenes on a tight loop.
+let lastDeskFrame=0;
+setInterval(()=>{
+  if(performance.now()-lastDeskFrame<80)return;
+  checkRundownClock(Date.now());
+  syncPairedVideoPlayback();
+  updateVideoTransportUI(Date.now());
+  updateLiveModeTransportUI(Date.now());
+},80);
 function render(){
+  lastDeskFrame=performance.now();
   const now=Date.now();
   const r=renderStage('pv', S, now);
   const pg=ensureProgramState();
@@ -5813,17 +5941,26 @@ function render(){
     else { ou.textContent='▼ '+fmtSecs(-sec,false); ou.className='ou early'; ou.title=t('early'); }
   }
 
-  if(S.mode==='countdown'&&S.running&&r.rem!==null&&r.rem<=0&&!zeroFired){
-    zeroFired=true;
-    if(S.soundZero) beep();
-    if(autoNext&&currentCue>=0&&nextRunnableCueIndex()>=0) setTimeout(()=>{
-      const nextIndex=nextRunnableCueIndex();
-      if(nextIndex>=0) goLiveWithCue(nextIndex,{autostart:true});
-    },800);
-  }
-  // PRO: zakazani auto-start — kad sat stigne do S.schedAt, pokreni (jednokratno)
-  maybeScheduledStart(now);
+  checkRundownClock(now);
   requestAnimationFrame(render);
+}
+function checkRundownClock(now){
+  if(S.mode==='countdown'&&S.running&&S.endAt<=now&&!zeroFired){
+    zeroFired=true;
+    if(S.soundZero)beep();
+    if(autoNext&&currentCue>=0&&nextRunnableCueIndex()>=0){
+      const currentId=cues[currentCue]?.id,transaction=S.goTransaction?.id,end=S.endAt;
+      const nextId=cues[nextRunnableCueIndex()]?.id;
+      setTimeout(()=>{
+        // A manual GO, pause, timer correction or show reload wins the race.
+        if(!autoNext||!zeroFired||!S.running||S.mode!=='countdown'||S.endAt!==end||
+           S.goTransaction?.id!==transaction||cues[currentCue]?.id!==currentId)return;
+        const i=nextRunnableCueIndex();
+        if(i>=0&&cues[i]?.id===nextId)goLiveWithCue(i,{autostart:true});
+      },800);
+    }
+  }
+  maybeScheduledStart(now);
 }
 function updateButtons(){
   const b=$('btnStart');
@@ -6232,6 +6369,7 @@ function sceneGoTargetItem(){
   return anchor>=0 ? (items[anchor+1]||null) : items[0];
 }
 function goNextScene(){
+  if(lockBlocked()) return false;
   const target=sceneGoTargetItem();
   if(!target) return false;
   if(!selectContentItem(target.id,{previewOnly:true,reveal:true})) return false;
@@ -6543,8 +6681,8 @@ async function importPortableShow(options={}){
   return {...result,autosave};
 }
 window.__ptShowPackage={exportShow:exportPortableShow,importShow:importPortableShow};
-$('btnShowExport')?.addEventListener('click',()=>exportPortableShow());
-$('btnShowImport')?.addEventListener('click',()=>importPortableShow());
+$('btnShowExport')?.addEventListener('click',()=>{closeShowFileMenu();exportPortableShow();});
+$('btnShowImport')?.addEventListener('click',()=>{closeShowFileMenu();importPortableShow();});
 
 // ---------- NEW SHOW WIZARD / PREFLIGHT ----------
 let wizardStep=0;
@@ -6556,6 +6694,8 @@ function setFlowOpen(id,open){
   const overlay=$(id); if(!overlay) return;
   overlay.classList.toggle('open',!!open);
   overlay.setAttribute('aria-hidden',open?'false':'true');
+  if(!open)$('btnShowFileMenu')?.focus({preventScroll:true});
+  else overlay.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
 }
 function wizardSchedule(){ return PTCD.parseSchedule($('wizardRundownText').value); }
 function wizardRundown(){ return wizardSchedule().cues; }
@@ -6887,6 +7027,7 @@ $('btnPreflightTestOutputs')?.addEventListener('click',testConferenceOutputs);
 $('btnPreflightContinue')?.addEventListener('click',closePreflight);
 
 function applyShowDocument(document,{source='current',announce=true}={}){
+  window.studioFollow?.cancel();
   const payload=document&&document.show;
   if(!payload||!Array.isArray(payload.rundown)) return false;
   showRestoreApplying=true;
@@ -7271,6 +7412,7 @@ function selectContentItem(id,{previewOnly=false,reveal=true}={}){
   if(S.studioDirect&&!previewOnly){ liveContentItemId=item.id; send(true,{takeContent:true}); }
   else saveSettings();
   renderContentItems(); renderScenesUI();
+  renderStage('pv',S,Date.now());
   updateGoLabel();
   if(reveal) revealListRow($('slidesList'),document.querySelector(`#slidesList .slide-row[data-content-id="${CSS.escape(item.id)}"]`));
   publishControlStatus();
@@ -7295,6 +7437,7 @@ function clearLiveContent(){
   liveContentItemId='';
   const next=outputSnapshot(S);
   next.activeSceneId=clearScene.id;
+  next.blackout=!!programState?.blackout;
   pushProgramState(next);
   saveSettings(); renderContentItems();
   publishControlStatus();
@@ -7365,7 +7508,7 @@ function contentThumbnail(row,item){
     } else if(layer.type==='text'){
       node.textContent=String(layer.text||'TEXT').slice(0,80); node.style.color=layer.color||'#ffffff'; node.style.fontSize=Math.max(4,Math.min(11,Number(layer.fontSize||7)*.75))+'px'; node.style.fontFamily=SCENE_FONT_MAP[layer.fontFamily]||SCENE_FONT_MAP.system; node.style.fontWeight=String(Number(layer.fontWeight)||700); node.style.textAlign=layer.textAlign||'center';
     } else if(layer.type==='timer'){ node.textContent='10:00'; node.style.fontSize='11px'; }
-    else { node.classList.add('placeholder'); node.textContent=String(layer.type||'source').toUpperCase(); }
+    else { node.classList.add('placeholder'); node.textContent=String(layer.slideList?inspectorLayerTypeLabel(layer):layer.type||'source').toUpperCase(); }
     row.appendChild(node);
   });
 }
@@ -7472,6 +7615,7 @@ function sceneDirty(){
   renderScenesUI();
   applyCanvasAspect();
   renderContentItems();
+  renderStage('pv',S,Date.now());
   send();
   if(conferenceLiveMode) renderLiveModeWorkspace();
 }
@@ -7643,10 +7787,24 @@ function renderScenesUI(){
   }
   layerBox.innerHTML='';
   const stackSummary=$('layerStackSummary');
-  if(stackSummary)stackSummary.textContent=uiText('layerStackSummary',{n:sc.layers.length});
+  if(stackSummary){stackSummary.textContent=uiText('layerStackSummary',{n:sc.layers.length});stackSummary.title=stackSummary.textContent;stackSummary.dataset.count=sc.layers.length;}
   if(!sc.layers.some(layer=>layer.id===selectedLayerId)) selectedLayerId=(sc.layers[sc.layers.length-1]||{}).id||null;
   if(!sc.layers.length){
-    const d=document.createElement('div'); d.className='empty'; d.textContent=t('emptyScene'); layerBox.appendChild(d); renderInspector(); updateLayerProgramControls(); renderAudioMixer(); return;
+    const d=document.createElement('div');d.className='studio-launch';
+    d.setAttribute('role','group');d.setAttribute('aria-label',t('addSource'));
+    for(const [kind,label,icon] of [
+      ['video',t('sourceVideo'),'M4 5h11v14H4z M15 10l6-4v12l-6-4'],
+      ['image',t('sourceImage'),'M3 4h18v16H3z M3 16l6-6 5 5 3-3 4 4 M16 8h.1'],
+      ['text',t('sourceText'),'M5 8V5h14v3 M12 5v14 M9 19h6'],
+      ['timer',t('sourceTimer'),'M12 5a8 8 0 1 1 0 16 8 8 0 0 1 0-16 M10 2h4 M12 9v4l3 2']
+    ]){
+      const button=document.createElement('button');button.type='button';
+      button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icon+'"/></svg>';
+      button.append(label);
+      button.addEventListener('click',()=>$('sourceKindGrid').querySelector('[data-source-kind="'+kind+'"]').click());
+      d.appendChild(button);
+    }
+    layerBox.appendChild(d); renderInspector(); updateLayerProgramControls(); renderAudioMixer(); return;
   }
   [...sc.layers].reverse().forEach((layer,revIndex)=>{
     const i=sc.layers.length-1-revIndex;
@@ -7683,7 +7841,7 @@ function renderScenesUI(){
         fallback.textContent=(layer.type||'layer').slice(0,10);
         img.replaceWith(fallback);
       },{once:true});
-      img.src=layer.thumbnail || layer.src;
+      img.src=mediaSrc(layer.thumbnail || layer.src);
     }
     const kind=row.querySelector('.layer-kind');
     if(kind){ kind.textContent=(layer.type||'layer').slice(0,10); if(layer.type==='color') kind.style.background=layer.color||layer.bg||'#20242c'; }
@@ -7849,6 +8007,7 @@ async function replaceSceneMedia(layerId,file){
   const media=await prepareSceneMedia(file); if(!media)return false;
   const layer=currentScene().layers.find(row=>row.id===layerId); if(!layer)return false;
   const previousType=layer.type;
+  delete layer.slideList;
   Object.assign(layer,{type:media.type,name:file.name,src:media.src,mime:media.mime||file.type||'',sourceBytes:media.bytes,sourceStorage:media.storage,sourcePortable:media.portable,sourceWidth:media.sourceWidth||0,sourceHeight:media.sourceHeight||0,sourceDuration:media.sourceDuration||0,page:media.type==='pdf'?1:undefined,fit:media.type==='pdf'?'contain':layer.fit||'cover'});
   if(media.type==='video'&&previousType!=='video')Object.assign(layer,{
     playbackState:'playing',playbackPosition:0,playbackUpdatedAt:Date.now(),playbackRate:1,
@@ -8060,6 +8219,7 @@ function closeCompositionWorkspace(){
   overlay.classList.remove('open'); overlay.setAttribute('aria-hidden','true');
   $('btnCompositionWorkspace')?.classList.remove('active');
   $('btnCompositionWorkspace')?.setAttribute('aria-expanded','false');
+  $('btnCompositionWorkspace')?.focus({preventScroll:true});
 }
 async function createComposition(){
   const name=await askText(t('compositionTitle'),`Composition ${S.compositions.length+1}`); if(name===null) return;
@@ -8570,6 +8730,10 @@ function closeSourceDialog(){
   const overlay=$('sourceOverlay'); overlay.classList.remove('open'); overlay.setAttribute('aria-hidden','true'); setSourcePicker(''); sourceReplaceLayerId='';
   $('btnAddSource')?.focus();
 }
+$('studioSequence').addEventListener('click',()=>{
+  if(selectedLayer()?.slideList)$('editSequence').click();
+  else $('newSequence').click();
+});
 $('btnAddSource')?.addEventListener('click',()=>openSourceDialog());
 $('btnSourceClose')?.addEventListener('click',closeSourceDialog); $('btnSourceCloseX')?.addEventListener('click',closeSourceDialog);
 $('sourceOverlay')?.addEventListener('pointerdown',event=>{if(event.target===$('sourceOverlay'))closeSourceDialog();});
@@ -9225,14 +9389,15 @@ function openOutputRouter(){
   closeTopbarMenu(); closeDrawers(); renderOutputRows();
   const overlay=$('outputRouterOverlay'); if(!overlay) return;
   overlay.classList.add('open'); overlay.setAttribute('aria-hidden','false');
-  requestAnimationFrame(()=>{
-    const list=$('outputRouterList'); if(list) list.scrollTop=0;
-    $('btnOutputRouterCloseX')?.focus();
-  });
+  // Do this before returning control to the operator, even if the next paint
+  // is delayed. A queued reset would steal focus and undo a quick scroll.
+  const list=$('outputRouterList'); if(list) list.scrollTop=0;
+  $('btnOutputRouterCloseX')?.focus({preventScroll:true});
 }
 function closeOutputRouter(){
   const overlay=$('outputRouterOverlay'); if(!overlay) return;
   overlay.classList.remove('open'); overlay.setAttribute('aria-hidden','true');
+  $('btnOpenOut')?.focus({preventScroll:true});
 }
 function stopAllOutputs(){
   outputConfigs.forEach(cfg=>{ cfg.enabled=false; });
@@ -9245,7 +9410,8 @@ function fitMonitorCanvas(element){
   const monitor=element.closest('.studio-monitor'); if(!monitor)return;
   const availableWidth=Math.max(1,monitor.clientWidth);
   const availableHeight=Math.max(1,monitor.clientHeight);
-  const canvas=PTCOMP.normalizeCanvas(S.canvas||canvasFromLegacyAspect(S.canvasAspect));
+  const state=element.id==='program'&&programState?programState:S;
+  const canvas=PTCOMP.normalizeCanvas(state.canvas||canvasFromLegacyAspect(state.canvasAspect));
   const ratio=canvas.width/canvas.height;
   const width=Math.max(1,Math.min(availableWidth,availableHeight*ratio));
   const height=Math.max(1,width/ratio);
@@ -9255,7 +9421,7 @@ function fitMonitorCanvas(element){
   element.style.setProperty('align-self','center','important');
   element.style.setProperty('margin','auto','important');
 }
-function fitMonitorCanvases(){requestAnimationFrame(()=>{fitMonitorCanvas($('preview'));fitMonitorCanvas($('program'));});}
+function fitMonitorCanvases(){fitMonitorCanvas($('preview'));fitMonitorCanvas($('program'));}
 if(typeof ResizeObserver!=='undefined'){
   const monitorFitObserver=new ResizeObserver(fitMonitorCanvases);
   document.querySelectorAll('.studio-monitor').forEach(element=>monitorFitObserver.observe(element));
@@ -9393,20 +9559,19 @@ function executeRemoteCommand(command){
   let applied=true;
   switch(type){
     case 'startPause': startPause(true); break;
-    case 'reset': reset(true); break;
+    case 'reset': if(liveLocked)applied=false;else reset(true);break;
     case 'adjust': adjust(Number(command.value)||0,true); break;
-    case 'go': go(); break;
-    case 'goNext': goNext(); break;
+    case 'go': applied=go(); break;
+    case 'goNext': applied=goNext(); break;
     case 'goSelected':
-      if(selectedCue>=0&&selectedCue<cues.length&&selectedCue!==currentCue) goLiveWithCue(selectedCue);
+      if(!liveLocked&&selectedCue>=0&&selectedCue<cues.length&&selectedCue!==currentCue) goLiveWithCue(selectedCue);
       else applied=false;
       break;
     case 'blackout':
       setProgramBlackout(typeof command.value==='boolean'?command.value:!ensureProgramState().blackout);
       break;
     case 'setDuration':
-      if(Number(command.value)>0){ currentCue=-1; renderCues(); setDuration(Number(command.value),true); }
-      else applied=false;
+      applied=startStandaloneTimer(Number(command.value));
       break;
     case 'mode':
       if(['countdown','countup','clock'].includes(command.value)) setMode(command.value,true);
@@ -9446,12 +9611,12 @@ $('btnReset').addEventListener('click',()=>reset());
 document.querySelectorAll('[data-adj]').forEach(b=>b.addEventListener('click',()=>adjust(+b.dataset.adj)));
 document.querySelectorAll('.tabs button[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 
-$('btnSetDur').addEventListener('click',()=>{ const ms=parseTime($('durInput').value); if(ms!==null&&ms>0){ currentCue=-1; renderCues(); setDuration(ms); } });
+$('btnSetDur').addEventListener('click',()=>{ const ms=readOperatorDuration($('durInput'));if(ms)startStandaloneTimer(ms); });
 $('durInput').addEventListener('keydown',e=>{ if(e.key==='Enter') $('btnSetDur').click(); });
 
 [1,2,3,5,10,15,20,30,45,60].forEach(min=>{
   const b=document.createElement('button'); b.textContent=min+'m';
-  b.addEventListener('click',()=>{ currentCue=-1; renderCues(); setDuration(min*60000); });
+  b.addEventListener('click',()=>{ startStandaloneTimer(min*60000); });
   $('chips').appendChild(b);
 });
 
@@ -9459,7 +9624,7 @@ $('btnTarget').addEventListener('click',()=>{
   const v=$('targetInput').value; if(!v) return;
   const [h,m]=v.split(':').map(Number); const now=new Date(); const target=new Date(now);
   target.setHours(h,m,0,0); if(target<=now) target.setDate(target.getDate()+1);
-  setDuration(target-now); startPause();
+  if(startStandaloneTimer(target-now))startPause();
 });
 
 $('yellowInput').addEventListener('change',()=>{ const ms=parseTime($('yellowInput').value); if(ms!==null){ S.yellowSec=ms/1000; send(); } });
@@ -10248,11 +10413,20 @@ function ltDuplicateTemplate(){
   copy.name=(copy.name || 'Template') + ' copy';
   copy.createdAt=new Date().toISOString();
   copy.updatedAt=copy.createdAt;
-  copy.layers=(copy.layers||[]).map(l=>({...l,id:PTLT.makeId('lyr')}));
+  const layerIds=new Map();
+  for(const layer of copy.layers||[]){
+    const id=PTLT.makeId('lyr');
+    layerIds.set(layer.id,id);
+    layer.id=id;
+  }
+  for(const phase of Object.values(copy.phases||{})){
+    if(phase?.mediaLayerId) phase.mediaLayerId=layerIds.get(phase.mediaLayerId)||null;
+  }
   ltEnsureLibrary().templates.push(copy);
   ltEnsureLibrary().activeTemplateId=copy.id;
   ltStudioState.selectedTemplateId=copy.id;
   ltStudioState.selectedLayerId=(copy.layers[0]||{}).id || null;
+  ltStudioState.undo=[]; ltStudioState.redo=[];
   ltStudioState.dirty=true;
   saveLtLibrary();
   ltSetStatus(uiText('ltStudioTemplateDuplicated'), 'dirty');
@@ -11348,8 +11522,29 @@ $('chkDirectProgram').addEventListener('change',e=>{
 });
 
 $('btnMsgSend').addEventListener('click',()=>{ S.message={text:$('msgInput').value.trim(),flash:$('chkMsgFlash').checked}; send(true,{only:PROGRAM_MESSAGE_KEYS}); });
-$('msgInput').addEventListener('keydown',e=>{ if(e.key==='Enter') $('btnMsgSend').click(); });
-$('btnMsgClear').addEventListener('click',()=>{ S.message={text:'',flash:false}; $('msgInput').value=''; send(true,{only:PROGRAM_MESSAGE_KEYS}); });
+function focusOperatorMessage(){
+  const compact=$('msgInputC');
+  const inline=document.body.classList.contains('compact')&&compact.getClientRects().length;
+  const target=inline?compact:$('msgInput');
+  if(inline)closeDrawers();
+  else if(utilityUsesDrawer()){
+    if(!document.body.classList.contains('dr-right'))toggleUtilitySidebar();
+  }else{
+    closeDrawers();
+    if(document.body.classList.contains('utility-collapsed'))setUtilityCollapsed(false);
+  }
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+$('msgInput').addEventListener('input',e=>{ $('msgInputC').value=e.target.value; });
+for(const field of [$('msgInput'),$('msgInputC')])field.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    e.stopPropagation();e.preventDefault();field.blur();closeDrawers();
+    $('btnMsgDrawer')?.focus({preventScroll:true});
+  }
+});
+$('msgInput').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.repeat&&!e.isComposing) $('btnMsgSend').click(); });
+$('btnMsgClear').addEventListener('click',()=>{ S.message={text:'',flash:false}; $('msgInput').value=''; $('msgInputC').value=''; send(true,{only:PROGRAM_MESSAGE_KEYS}); });
 
 // boja cue-a — palete tačkica
 let cueColorSel='';
@@ -11695,7 +11890,7 @@ function openPostShowReport(){
   setTimeout(()=>$('btnReportExport').focus(),20);
   return true;
 }
-function closePostShowReport(){ $('reportOverlay').classList.remove('open'); $('reportOverlay').setAttribute('aria-hidden','true'); }
+function closePostShowReport(){ $('reportOverlay').classList.remove('open'); $('reportOverlay').setAttribute('aria-hidden','true'); $('btnReport')?.focus({preventScroll:true}); }
 function exportPostShowReport(){
   const report=renderPostShowReport();
   const csv=PTReport.toCsv(report);
@@ -11720,8 +11915,8 @@ $('cueName').addEventListener('keydown',e=>{ if(e.key==='Enter') commitCueEditor
 $('cueNote').addEventListener('keydown',e=>{ if(e.key==='Enter') commitCueEditor(); });
 $('cueLtName').addEventListener('keydown',e=>{ if(e.key==='Enter') commitCueEditor(); });
 $('cueLtTitle').addEventListener('keydown',e=>{ if(e.key==='Enter') commitCueEditor(); });
-$('btnGo').addEventListener('click',go);
-$('btnGoNext').addEventListener('click',goNext);
+$('btnGo').addEventListener('click',event=>{if(event.detail<2)go();});
+$('btnGoNext').addEventListener('click',event=>{if(event.detail<2)goNext();});
 $('btnIdentify').addEventListener('click',()=>api.identifyDisplays&&api.identifyDisplays());
 let conferenceLiveMode=false;
 let liveModePreviousStudioDirect=false;
@@ -11784,16 +11979,19 @@ function selectLiveModeClip(sceneId,layerId,{previewOnly=false}={}){
 function takeLiveModeClip(){
   const previewScene=currentScene();
   const layer=(previewScene.layers||[]).find(row=>row.id===selectedLayerId);
+  return launchDeckClip(previewScene,layer);
+}
+function launchDeckClip(previewScene,layer,chain=null){
   if(!layer)return false;
   const next=cloneState(ensureProgramState()),programScene=activeScene(next);
   next.sceneFadeMs=liveModePreferences.transition==='cut'?0:Math.max(120,Number(S.sceneFadeMs)||300);
   const result=PTLIVE.takeClip(programScene,previewScene,layer.id);
   if(!result)return false;
-  prepareVideoLayerForTake(result.layer,layer);
+  prepareVideoLayerForTake(result.layer,chain?null:layer);
   const sceneIndex=next.scenes.findIndex(scene=>scene.id===programScene.id);
   next.scenes.splice(sceneIndex,1,result.scene);
   if(layer.inputId){
-    const definition=(S.liveInputs||[]).find(row=>row.id===layer.inputId);
+    const definition=(chain?.inputs||S.liveInputs||[]).find(row=>row.id===layer.inputId);
     if(definition){next.liveInputs=(next.liveInputs||[]).filter(row=>row.id!==definition.id);next.liveInputs.push(cloneState(definition));}
   }
   if(layer.type==='lowerThird'){
@@ -11801,10 +11999,11 @@ function takeLiveModeClip(){
   }else if(result.replaced?.some(row=>row.type==='lowerThird')){
     next.lowerThird={...(next.lowerThird||{}),visible:false,until:0,runtimeVersion:null,runtime:null};
   }
+  window.studioFollow?.arm(result.layer,chain);
   pushProgramState(next);
-  if(layer.type==='video')videoTransportTarget='both';
+  if(!chain&&layer.type==='video')videoTransportTarget='both';
   monitorSceneKeys={pv:'',pg:''};
-  renderStage('pv',S,Date.now());renderStage('pg',next,Date.now());
+  renderStage('pv',S,Date.now());renderStage('pg',next,Date.now());syncProgramVideoAudio();
   saveSettings();updateStudioButtons();publishControlStatus();
   return true;
 }
@@ -11814,7 +12013,10 @@ function hideLiveModeClip(){
   if(!live)return false;
   live.visible=false;
   if(live.type==='lowerThird')next.lowerThird={...(next.lowerThird||{}),visible:false,until:0,runtimeVersion:null,runtime:null};
-  pushProgramState(next);updateStudioButtons();publishControlStatus();return true;
+  pushProgramState(next);
+  // Retire the decoder and disconnect its audio in the HIDE event itself.
+  renderStage('pg',programState,Date.now());syncProgramVideoAudio();
+  updateStudioButtons();publishControlStatus();return true;
 }
 function takeLiveModeScene(sceneId=S.activeSceneId){
   const scene=liveModeScenes().find(row=>String(row.id)===String(sceneId||''));
@@ -11844,11 +12046,12 @@ function takeLiveModeScene(sceneId=S.activeSceneId){
   const item=liveModeContentForScene(scene.id);
   if(item){selectedContentItemId=item.id;liveContentItemId=item.id;}
   else liveContentItemId='';
+  window.studioFollow?.scene(merged);
   pushProgramState(next);
   const layer=selectedLayer();
   if(layer&&layer.type==='video'&&liveModeProgramLayer(layer,scene.id,next))videoTransportTarget='both';
   monitorSceneKeys={pv:'',pg:''};
-  renderContentItems();renderStage('pv',S,Date.now());renderStage('pg',next,Date.now());
+  renderContentItems();renderStage('pv',S,Date.now());renderStage('pg',next,Date.now());syncProgramVideoAudio();
   saveSettings();updateStudioButtons();publishControlStatus();
   return true;
 }
@@ -11916,6 +12119,21 @@ function liveModeClipThumbnail(parent,cell,layer){
   liveModeThumbnailJobs.set(thumb,job);
   liveModeThumbnailObserver?.observe(thumb);
 }
+// Without a timed rundown, report the running media instead of an unrelated cue timer.
+function liveMediaStatus(program){
+  const layers=activeScene(program)?.layers||[];
+  const job=window.studioFollow?.nextFollow();
+  const listLayer=layers.find(l=>l.visible!==false&&l.slideList&&!ShowSlateSequence.hidden(l.slideList));
+  if(job&&!job.layer.slideList)return {name:job.layer.name,next:job.next,clock:job.paused?'Ⅱ':'AUTO'};
+  const list=job?.layer.slideList||listLayer?.slideList, item=list?.items?.[list.index];
+  if(!item)return null;
+  const next=ShowSlateSequence.nextIndex(list);
+  const end=list.ended||next<0;
+  const seconds=Math.max(0,item.seconds-ShowSlateSequence.elapsed(list));
+  const clock=list.ended?'HOLD':list.waiting||list.mode==='manual'?'MAN':!list.playing?'Ⅱ':seconds.toFixed(1)+'s';
+  return {name:(ShowSlateSequence.ordinal(list)+1)+'/'+list.items.length+'   '+item.name,
+    next:end?(job?.next||'—'):list.items[next]?.name||'—',clock};
+}
 function renderLiveModeCueStatus(){
   const live=$('liveModeCueLive'),next=$('liveModeCueNext');
   if(!live||!next)return;
@@ -11927,6 +12145,8 @@ function renderLiveModeCueStatus(){
   $('liveModeCueGo').disabled=nextIndex<0;
 }
 function renderLiveModeWorkspace(){
+  window.slideDeckRefresh?.();
+  window.studioFollow?.refresh();
   const workspace=$('liveModeWorkspace'),deckRoot=$('liveModeDeck');
   if(!workspace||!deckRoot||!conferenceLiveMode)return;
   const focused=deckRoot.contains(document.activeElement)?document.activeElement:null;
@@ -11971,13 +12191,7 @@ function renderLiveModeWorkspace(){
   safety.classList.toggle('direct',liveModePreferences.triggerMode==='direct');
   const program=ensureProgramState(),programScene=activeScene(program);
   const mixedProgram=(programScene?.layers||[]).some(layer=>layer.visible!==false&&layer.programSourceSceneId&&layer.programSourceSceneId!==programScene.id);
-  for(const [selector,key] of [['.studio-preview','studioPreview'],['.studio-program','studioProgram']]){
-    const monitor=document.querySelector(selector);if(!monitor)continue;
-    let label=monitor.querySelector('.live-mode-monitor-label');
-    if(!label){label=document.createElement('div');label.className='live-mode-monitor-label';monitor.appendChild(label);}
-    label.textContent=t(key)+(key==='studioProgram'&&mixedProgram?' · MIX':'');
-  }
-  $('liveModeBlack').classList.toggle('on',!!program.blackout);
+  refreshTallies(program);
   const scenes=liveModeScenes();
   const deck=PTLIVE.buildDeck(scenes,{previewSceneId:S.activeSceneId,programSceneId:programScene&&programScene.id});
   deckRoot.style.setProperty('--live-scene-count',String(Math.max(1,deck.scenes.length)));
@@ -11985,7 +12199,7 @@ function renderLiveModeWorkspace(){
   const corner=document.createElement('div');corner.className='live-mode-corner';
   corner.style.gridColumn='1';corner.style.gridRow='1';
   const cornerTitle=document.createElement('strong');cornerTitle.textContent='DECK';cornerTitle.title=t('liveDeckKicker');
-  const cornerMeta=document.createElement('span');cornerMeta.textContent=`${deck.scenes.length} ${t('scenes').toLowerCase()} \u00b7 ${deck.rowCount} ${t('sources').toLowerCase()}`;
+  const cornerMeta=document.createElement('span');cornerMeta.textContent=deck.scenes.length+' × '+deck.rowCount;
   corner.append(cornerTitle,cornerMeta);deckRoot.appendChild(corner);
   deck.scenes.forEach((scene,sceneIndex)=>{
     const head=document.createElement('div');head.className='live-mode-scene-head'+(scene.activePreview?' is-preview':'')+(scene.activeProgram?' is-live':'');
@@ -11996,7 +12210,7 @@ function renderLiveModeWorkspace(){
     const name=document.createElement('strong');name.textContent=scene.name;
     const meta=document.createElement('span');meta.textContent=scene.activeProgram?(mixedProgram?'MIX':t('badgeLive')):scene.activePreview?t('badgeSelected'):`${scene.layerCount} ${t('sources').toLowerCase()}`;
     select.append(name,meta);select.addEventListener('click',()=>selectLiveModeScene(scene.id,{takeDirect:liveModePreferences.triggerMode==='direct'}));
-    const take=document.createElement('button');take.type='button';take.className='live-mode-scene-take';take.dataset.sceneId=scene.id;take.textContent='▶';
+    const take=document.createElement('button');take.type='button';take.className='live-mode-scene-take';take.dataset.sceneId=scene.id;take.textContent=lang==='sr'?'▶ PUSTI':'▶ TAKE';
     take.setAttribute('aria-label',`${t('liveTakeScene')}: ${scene.name}`);
     take.title=t('liveTakeScene');take.addEventListener('click',event=>{event.stopPropagation();takeLiveModeScene(scene.id);});
     head.append(take,select);deckRoot.appendChild(head);
@@ -12026,8 +12240,8 @@ function renderLiveModeWorkspace(){
       clip.setAttribute('aria-label',`${cell.sceneName} — ${cell.name}`);
       liveModeClipThumbnail(clip,cell,sourceLayer);
       const clipName=document.createElement('strong');clipName.textContent=cell.name;
-      clipName.title=t('liveSelectOnly');
-      const clipMeta=document.createElement('span');clipMeta.className='live-mode-clip-type';clipMeta.textContent=live?t('badgeLive'):cell.type;
+      clipName.title=cell.name+' · '+t('liveSelectOnly');
+      const clipMeta=document.createElement('span');clipMeta.className='live-mode-clip-type';clipMeta.textContent=live?t('badgeLive'):sourceLayer?.slideList?'LIST · '+sourceLayer.slideList.items.length:cell.type;
       clip.title=`${cell.sceneName} — ${cell.name}\n${t('liveClipHelp')}`;
       clip.append(clipName,clipMeta);clip.addEventListener('click',event=>selectLiveModeClip(cell.sceneId,cell.id,{previewOnly:!!event.target.closest('strong')}));
       const persistent=document.createElement('label');persistent.className='live-mode-persistent';persistent.title=t('livePersistentHint');
@@ -12035,7 +12249,9 @@ function renderLiveModeWorkspace(){
       checkbox.setAttribute('aria-label',`${t('livePersistent')}: ${cell.name}`);
       checkbox.addEventListener('change',()=>setLiveModeLayerPersistent(cell.sceneId,cell.id,checkbox.checked));
       const pin=document.createElement('span');pin.textContent=t('livePersistent');persistent.append(checkbox,pin);
-      box.append(clip,persistent);deckRoot.appendChild(box);
+      box.append(clip,persistent);
+      window.studioFollow?.badge(box,sourceLayer);
+      deckRoot.appendChild(box);
     });
   });
   const layer=selectedLayer();
@@ -12060,8 +12276,25 @@ function updateLiveModeTransportUI(now=Date.now(),force=false){
   if(!conferenceLiveMode||(!force&&now-liveModeLastTransportPaint<80))return;
   updateLiveModeThumbnails(now);
   liveModeLastTransportPaint=now;
-  const layer=selectedLayer(),isVideo=!!layer&&layer.type==='video';
-  const live=layer&&liveModeProgramLayer(layer,currentScene().id),hasProgram=!!live&&live.type==='video';
+  const liveTimer=ensureProgramState();
+  const timer=$('liveCueTime');
+  const time=liveTimer.mode==='countdown'?(liveTimer.running?liveTimer.endAt-now:liveTimer.remMs):null;
+  timer.classList.toggle('urgent',time!==null&&time<=10000);
+  const status=!cues.length?liveMediaStatus(liveTimer):null;
+  const value=status?status.clock:time===null?'':fmtMs(time);
+  if(status)timer.classList.remove('urgent');
+  if(!cues.length){
+    const liveName=liveTimer.blackout?'BLACK':status?.name||activeScene(liveTimer)?.name||'—';
+    for(const [node,copy] of [[$('liveModeCueLive'),liveName],[$('liveModeCueNext'),status?.next||'—']]){
+      if(node.textContent!==copy)node.textContent=copy;
+      if(node.title!==copy)node.title=copy;
+    }
+  }else{
+    for(const node of [$('liveModeCueLive'),$('liveModeCueNext')])if(node.title!==node.textContent)node.title=node.textContent;
+  }
+  if(timer.textContent!==value)timer.textContent=value;
+  const layer=selectedLayer(),isVideo=!!layer&&layer.type==='video'&&!layer.slideList;
+  const live=layer&&liveModeProgramLayer(layer,currentScene().id),hasProgram=!!live&&live.type==='video'&&!live.slideList;
   if(!hasProgram&&videoTransportTarget!=='preview')videoTransportTarget='preview';
   document.querySelectorAll('[data-live-target]').forEach(button=>{
     const target=button.dataset.liveTarget;
@@ -12085,7 +12318,7 @@ function setConferenceLiveMode(enabled){
     S.studioDirect=liveModePreviousStudioDirect;
   }
   conferenceLiveMode=next;
-  if(!next)clearLiveModeThumbnails();
+  if(!next){window.studioFollow?.cancel();clearLiveModeThumbnails();}
   document.body.classList.toggle('conference-live-mode',conferenceLiveMode);
   const workspace=$('liveModeWorkspace');if(workspace)workspace.hidden=!conferenceLiveMode;
   const button=$('btnConferenceLive');
@@ -12096,7 +12329,7 @@ function setConferenceLiveMode(enabled){
     button.title=conferenceLiveMode?(lang==='sr'?'Izađi iz Live režima':'Exit Live Mode'):(lang==='sr'?'Uđi u Live režim':'Enter Live Mode');
     button.setAttribute('aria-label',button.title);
   }
-  ['btnNewShow','btnImportShowFolder','btnShowImport','btnCueNew','btnCueImport','btnCueAdd','btnCueEdit','btnCueSave'].forEach(id=>{
+  ['btnNewShow','btnImportShowFolder','btnShowImport','btnShowOpen','btnCueNew','btnCueImport','btnCueAdd','btnCueEdit','btnCueSave'].forEach(id=>{
     const element=$(id);if(element)element.disabled=conferenceLiveMode;
   });
   updateStudioButtons();refreshLayerProgramIndicators();
@@ -12113,15 +12346,19 @@ $('liveModeComposition')?.addEventListener('change',event=>{selectComposition(ev
 $('liveModeTakeScene')?.addEventListener('click',()=>takeLiveModeScene());
 $('liveModeBlack')?.addEventListener('click',()=>setProgramBlackout(!ensureProgramState().blackout));
 $('liveModeCueBack')?.addEventListener('click',preparePreviousCue);
-$('liveModeCueGo')?.addEventListener('click',goNext);
+$('liveModeCueGo')?.addEventListener('click',event=>{if(event.detail<2)goNext();});
 $('liveModePrevious')?.addEventListener('click',()=>{const scene=PTLIVE.sceneAtOffset(liveModeScenes(),S.activeSceneId,-1);if(scene)selectLiveModeScene(scene.id);});
 $('liveModeNext')?.addEventListener('click',()=>{const scene=PTLIVE.sceneAtOffset(liveModeScenes(),S.activeSceneId,1);if(scene)selectLiveModeScene(scene.id);});
 $('liveModeTakeClip')?.addEventListener('click',takeLiveModeClip);
 $('liveModeHideClip')?.addEventListener('click',hideLiveModeClip);
 $('liveModeWorkspace')?.addEventListener('keydown',event=>{
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s')return;
   // Deck interaction must never bubble into the global timer or transform shortcuts.
   event.stopPropagation();
   const clip=event.target.closest('.live-mode-clip');
+  if(!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.isComposing&&event.key.toLowerCase()==='b'&&!event.target.closest('input,select,textarea')){
+    event.preventDefault();if(!event.repeat)setProgramBlackout(!ensureProgramState().blackout);return;
+  }
   if(!clip||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
   event.preventDefault();
   const current=clip.closest('.live-mode-cell');
@@ -12295,6 +12532,7 @@ window.addEventListener('resize',()=>{
 });
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape') return;
+  if($('modalOverlay').classList.contains('open')){e.preventDefault();e.stopImmediatePropagation();closeModal(null);return;}
   if($('sourceOverlay')?.classList.contains('open')){ e.preventDefault(); closeSourceDialog(); return; }
   if($('compositionWorkspace')?.classList.contains('open')){ e.preventDefault(); closeCompositionWorkspace(); return; }
   if($('outputRouterOverlay')?.classList.contains('open')){ e.preventDefault(); closeOutputRouter(); return; }
@@ -12305,21 +12543,21 @@ document.addEventListener('keydown',e=>{
   if(document.body.classList.contains('lt-studio-open')){ e.preventDefault(); closeLtStudio(); }
 });
 document.addEventListener('keydown',event=>{
-  if(!(event.metaKey||event.ctrlKey)||event.altKey) return;
+  if(!(event.metaKey||event.ctrlKey)||event.altKey||event.repeat||document.querySelector('dialog[open],.modal-overlay.open,.flow-overlay.open,.recovery-overlay.open')) return;
   const key=String(event.key||'').toLowerCase();
   if(key==='s'){
     event.preventDefault();
     saveShowDocument({saveAs:!!event.shiftKey});
   }else if(key==='o'&&!event.shiftKey){
     event.preventDefault();
-    openShowDocument();
+    if(!conferenceLiveMode)openShowDocument();
   }
 });
 $('btnAbout')?.addEventListener('click',async()=>{
   let info={};
   try{ info=await api.buildInfo(); }catch(e){ info={error:String(e&&e.message||e)}; }
   const lines=[
-    'ShowSlate — Live Compositor',
+    'ShowSlate Studio',
     'Version: '+(info.version || '1.0.0'),
     'Commit: '+(info.commit || 'unknown'),
     'Source state: '+(info.dirty ? 'modified (non-release build)' : 'clean'),
@@ -12331,7 +12569,7 @@ $('btnAbout')?.addEventListener('click',async()=>{
 });
 // compact poruka: deli isto stanje sa glavnim poljem #msgInput
 $('msgInputC').addEventListener('input',e=>{ $('msgInput').value=e.target.value; });
-$('msgInputC').addEventListener('keydown',e=>{ if(e.key==='Enter'){ $('msgInput').value=e.target.value; $('btnMsgSend').click(); } });
+$('msgInputC').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.repeat&&!e.isComposing){ $('msgInput').value=e.target.value; $('btnMsgSend').click(); } });
 $('btnMsgSendC').addEventListener('click',()=>{ $('msgInput').value=$('msgInputC').value; $('btnMsgSend').click(); });
 
 api.onOutputState(open=>{ outputOpen=open; updateStatusCard(); updateOutputRoutingStatus(); publishControlStatus(); });
@@ -12420,7 +12658,7 @@ function mutateAudioControl(layer,mutator,{persist=false,renderMixer=false,rende
     api.sendState(programState);
     renderStage('pg',programState,Date.now());
   }else if(S.studioDirect&&targets.preview){
-    programState=outputSnapshot(S);
+    programState=preserveProgramRuntime(outputSnapshot(S));
     api.sendState(programState);
     renderStage('pg',programState,Date.now());
     targets.program=findProgramLayer(targets.preview,programState);
@@ -12530,7 +12768,7 @@ function syncProgramVideoAudio(){
   layers.forEach(layer=>{
     const id=String(layer.id||''),element=programVideoForLayer(layer);
     if(!element){closeProgramAudioNode(id);return;}
-    const allowed=activeProgramAudioRouteValue()!=='off'&&mediaProgramAudioEnabled(layer)&&layer.muted!==true;
+    const allowed=!layer.slideList?.ended&&!layer.slideList?.waiting&&activeProgramAudioRouteValue()!=='off'&&mediaProgramAudioEnabled(layer)&&layer.muted!==true;
     let record=programAudioNodes.get(id);
     if(record&&record.element!==element){closeProgramAudioNode(id);record=null;}
     if(!record){
@@ -12664,7 +12902,12 @@ function renderAudioRouteControls(){
   appendDeviceOptions(monitorDevice,'audiooutput',S.monitorAudioDeviceId,false);
 }
 function pushAudioRoutingState(){
-  if(programState){programState.primaryLiveAudio=!!S.primaryLiveAudio;programState.programAudioDeviceId=String(S.programAudioDeviceId||'');api.sendState(programState);}
+  if(programState){
+    programState.primaryLiveAudio=!!S.primaryLiveAudio;
+    programState.programAudioDeviceId=String(S.programAudioDeviceId||'');
+    syncProgramVideoAudio();
+    api.sendState(programState);
+  }
   api.setOutputConfigs(outputConfigs);
   saveOutputConfigsLocal();saveSettings();renderAudioRouteControls();renderOutputRows();renderInspector();
 }
@@ -12693,7 +12936,7 @@ function updateAudioInputForLayer(layer,deviceId){
 function renderAudioMixer(){
   const root=$('audioMixerRows'),empty=$('audioMixerEmpty'),count=$('audioMixerCount');if(!root||!empty||!count)return;
   renderAudioRouteControls();root.innerHTML='';
-  const layers=audioCapableLayers();count.textContent=textVars(t('audioSourceCount'),{n:layers.length});empty.hidden=layers.length>0;
+  const layers=audioCapableLayers();count.textContent=layers.length;count.title=textVars(t('audioSourceCount'),{n:layers.length});empty.hidden=layers.length>0;
   layers.slice().reverse().forEach(layer=>{
     const definition=liveInputDefinition(layer.inputId),status=definition?liveInputStatus(layer.inputId):null;
     const row=document.createElement('section');row.className='audio-channel';row.dataset.audioLayerId=layer.id;
@@ -12747,23 +12990,31 @@ $('audioProgramDevice')?.addEventListener('change',event=>{S.programAudioDeviceI
 $('audioMonitorDevice')?.addEventListener('change',event=>{S.monitorAudioDeviceId=event.target.value;saveSettings();for(const id of [...audioMonitorPlayers.keys()])stopAudioMonitorPlayer(id);monitorSceneKeys.pv='';renderStage('pv',S,Date.now());});
 $('btnAudioRefresh')?.addEventListener('click',()=>refreshAudioDevices(false));
 
-// Prečice
+// Shortcut ownership is exclusive: a nudge must never also adjust the timer.
+function operatorKeysBlocked(event){
+  return event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing ||
+    event.target?.isContentEditable || event.target?.closest?.('input,textarea,select,[contenteditable=true]') ||
+    !!document.querySelector('dialog[open],.modal-overlay.open,.flow-overlay.open,.recovery-overlay.open') ||
+    document.body.matches('.lt-studio-open,.show-file-open,.tb-open');
+}
+function canNudgeLayer(){
+  const layer=activeScene(S)?.layers?.find(row=>row.id===selectedLayerId);
+  return !!layer&&!layer.locked&&!conferenceLiveMode&&document.body.classList.contains('compositor-open');
+}
 document.addEventListener('keydown',e=>{
   // GUARD: prečice ne rade dok korisnik kuca ili je modal otvoren —
   // Space/Enter/N ne smeju slučajno da diraju živ show
-  const tag=e.target.tagName;
-  const typing = tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.target.isContentEditable;
-  const modalOpen = document.getElementById('modalOverlay').classList.contains('open')
-    || !!document.querySelector('.flow-overlay.open,.recovery-overlay.open')
-    || document.body.classList.contains('lt-studio-open');
-  if(typing||modalOpen){ if(e.key==='Escape'&&typing) e.target.blur(); return; }
+  if(operatorKeysBlocked(e))return;
+  if(e.repeat&&!e.key.startsWith('Arrow')){e.preventDefault();return;}
+  if(e.key===' '&&e.target.closest?.('button,summary,a[href],[role=button]'))return;
+  if(e.key.startsWith('Arrow')&&canNudgeLayer())return;
   if(e.key==='Escape'){ closeDrawers(); document.body.classList.remove('tb-open'); return; }
   switch(e.key){
     case ' ': e.preventDefault(); startPause(); break;
     case 'r': case 'R': reset(); break;
     case 'b': case 'B': setProgramBlackout(!ensureProgramState().blackout); break;
     case 'f': case 'F': api.toggleFullscreen(); break;
-    case 'm': case 'M': e.preventDefault(); $('msgInput').focus(); break;
+    case 'm': case 'M': e.preventDefault(); if(!conferenceLiveMode)focusOperatorMessage(); break;
     case 'c': case 'C': $('btnMsgClear').click(); break;
     case 'n': case 'N': go(); break;
     case 'ArrowUp': e.preventDefault(); adjust(60); break;
@@ -12782,6 +13033,10 @@ $('langSel').addEventListener('change',e=>{
   send();
 });
 
+if(!/Mac/i.test(navigator.platform)){
+  const keys={btnShowOpen:'Ctrl+O',btnShowSave:'Ctrl+S',btnShowSaveAs:'Ctrl+Shift+S'};
+  for(const [button,shortcut] of Object.entries(keys))$(button).querySelector('kbd').textContent=shortcut;
+}
 // ---------- START ----------
 buildLanguageSelect(); buildGridSizeControl(); initSourceInspectorLayout(); arrangeOperatorLayout(); load();
 {
@@ -12795,26 +13050,29 @@ buildLanguageSelect(); buildGridSizeControl(); initSourceInspectorLayout(); arra
 refreshDisplays(); loadOutputConfigs(); refreshAudioDevices(false); send(true); updateButtons(); applyLang(); requestAnimationFrame(render); initShowPersistence();
 
 // ---------- MODAL: askText (Electron NE podržava window.prompt!) ----------
-let modalResolve=null;
+let modalResolve=null,modalReturnFocus=null;
 function askText(title, value=''){
   return new Promise(res=>{
+    modalReturnFocus=document.activeElement;
     modalResolve=res;
     $('modalTitle').textContent=title;
     $('modalInput').value=value;
     $('modalOverlay').classList.add('open');
-    setTimeout(()=>{ $('modalInput').focus(); $('modalInput').select(); },30);
+    $('modalInput').focus({preventScroll:true}); $('modalInput').select();
   });
 }
 function closeModal(val){
   $('modalOverlay').classList.remove('open');
   const r=modalResolve; modalResolve=null;
+  if(modalReturnFocus?.isConnected)modalReturnFocus.focus({preventScroll:true});
+  modalReturnFocus=null;
   if(r) r(val);
 }
 $('modalOk').addEventListener('click',()=>closeModal($('modalInput').value));
 $('modalCancel').addEventListener('click',()=>closeModal(null));
 $('modalInput').addEventListener('keydown',e=>{
   if(e.key==='Enter') closeModal($('modalInput').value);
-  if(e.key==='Escape') closeModal(null);
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeModal(null);}
 });
 $('modalOverlay').addEventListener('pointerdown',e=>{ if(e.target===$('modalOverlay')) closeModal(null); });
 
@@ -12842,12 +13100,13 @@ function selectedLayer(){
   return (sc.layers||[]).find(l=>l.id===selectedLayerId) || null;
 }
 function videoTargetRows(){
+  if(selectedLayer()?.slideList)return [];
   const preview=selectedLayer();
   if(!preview||preview.type!=='video')return [];
   const rows=[];
   if(videoTransportTarget==='preview'||videoTransportTarget==='both')rows.push({kind:'preview',prefix:'pv',layer:preview});
   const live=findProgramLayer(preview);
-  if((videoTransportTarget==='program'||videoTransportTarget==='both')&&live&&live.type==='video')rows.push({kind:'program',prefix:'pg',layer:live});
+  if((videoTransportTarget==='program'||videoTransportTarget==='both')&&live&&live.type==='video'&&!live.slideList)rows.push({kind:'program',prefix:'pg',layer:live});
   if(!rows.length)rows.push({kind:'preview',prefix:'pv',layer:preview});
   return rows;
 }
@@ -12865,7 +13124,7 @@ function videoActualState(row,now=Date.now()){
   return {row,element,duration,runtime,position,state};
 }
 function sameVideoSource(preview,live){
-  return !!preview&&!!live&&preview.type==='video'&&live.type==='video'&&String(preview.src||'')===String(live.src||'');
+  return !!preview&&!!live&&!preview.slideList&&!live.slideList&&preview.type==='video'&&live.type==='video'&&String(preview.src||'')===String(live.src||'');
 }
 function alignVideoPairToProgram(preview,live){
   if(!sameVideoSource(preview,live))return false;
@@ -12877,6 +13136,7 @@ function alignVideoPairToProgram(preview,live){
   return true;
 }
 function syncPairedVideoPlayback(){
+  if(activeScene(S)?.layers?.some(row=>row.id===selectedLayerId&&row.slideList))return;
   if(videoTransportTarget!=='both')return;
   const preview=selectedLayer(),live=findProgramLayer(preview);
   if(!sameVideoSource(preview,live))return;
@@ -12893,7 +13153,7 @@ function commitVideoTargets(changed,{audio=false,inspector=true}={}){
   if(changed.preview)renderStage('pv',S,Date.now());
   if(changed.program){api.sendState(programState);renderStage('pg',programState,Date.now());}
   if(changed.preview&&S.studioDirect&&!changed.program){
-    programState=outputSnapshot(S);api.sendState(programState);renderStage('pg',programState,Date.now());
+    programState=preserveProgramRuntime(outputSnapshot(S));api.sendState(programState);renderStage('pg',programState,Date.now());
   }
   saveSettings();
   refreshLayerProgramIndicators();
@@ -12924,6 +13184,7 @@ function commandVideoTargets(action,position){
     const actual=videoActualState(row,now);
     const base={...layer,playbackState:actual.state,playbackPosition:actual.position,playbackUpdatedAt:now};
     Object.assign(layer,PTCOMP.mediaTransportCommand(base,action,{now,duration:actual.duration,position}));
+    if(row.kind==='program')window.studioFollow?.transport(layer,action);
   });
 }
 function mediaPreviewAudioEnabled(layer){return String(layer.audioMonitoring||'off')!=='off';}
@@ -12942,17 +13203,21 @@ function setMediaProgramAudio(layer,enabled){
   if(enabled)layer.muted=false;
 }
 function formatMediaSeconds(value){
-  const total=Math.max(0,Number(value)||0),hours=Math.floor(total/3600),minutes=Math.floor(total%3600/60),seconds=Math.floor(total%60),milliseconds=Math.floor((total-Math.floor(total))*1000);
+  const totalMs=Math.round(Math.max(0,Number(value)||0)*1000),total=Math.floor(totalMs/1000);
+  const hours=Math.floor(total/3600),minutes=Math.floor(total/60)%60,seconds=total%60,milliseconds=totalMs%1000;
   return `${hours?String(hours).padStart(2,'0')+':':''}${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}.${String(milliseconds).padStart(3,'0')}`;
 }
 function parseMediaSeconds(value){
-  const clean=String(value||'').trim().replace(',','.');
+  const clean=String(value??'').trim().replace(',','.');
   if(!clean)return null;
   const parts=clean.split(':');
-  if(parts.length>3||parts.some(part=>part===''||!Number.isFinite(Number(part))))return NaN;
+  if(parts.length>3||parts.some((part,i)=>{
+    const digits=i===parts.length-1?/^(?:\d+(?:\.\d*)?|\.\d+)$/ : /^\d+$/;
+    return !digits.test(part)||!Number.isFinite(Number(part))||(i>0&&Number(part)>=60);
+  }))return NaN;
   let seconds=0;
   parts.forEach(part=>{seconds=seconds*60+Number(part);});
-  return seconds>=0?seconds:NaN;
+  return Number.isFinite(seconds)?seconds:NaN;
 }
 function activeProgramAudioRouteLabel(){
   const value=activeProgramAudioRouteValue();
@@ -12965,7 +13230,7 @@ function activeProgramAudioRouteLabel(){
 }
 function setVideoTransportTarget(target){
   const preview=selectedLayer(),live=findProgramLayer(preview);
-  videoTransportTarget=(target==='program'||target==='both')&&(!live||live.type!=='video')?'preview':target;
+  videoTransportTarget=(target==='program'||target==='both')&&(!live||live.type!=='video'||live.slideList)?'preview':target;
   if(videoTransportTarget==='both')alignVideoPairToProgram(preview,live);
   ['preview','program','both'].forEach(value=>{
     const button=$('inspVideoTarget'+(value==='preview'?'Preview':value==='program'?'Program':'Both'));
@@ -12978,7 +13243,7 @@ function updateVideoTransportUI(now=Date.now(),force=false){
   lastVideoTransportPaint=now;
   const layer=selectedLayer(),wrap=$('inspVideoWrap');
   if(!layer||layer.type!=='video'||!wrap||!wrap.classList.contains('open'))return;
-  const live=findProgramLayer(layer),hasProgram=!!live&&live.type==='video';
+  const live=findProgramLayer(layer),hasProgram=!!live&&live.type==='video'&&!live.slideList;
   $('inspVideoTargetProgram').disabled=!hasProgram;
   $('inspVideoTargetBoth').disabled=!hasProgram;
   if(!hasProgram&&videoTransportTarget!=='preview')videoTransportTarget='preview';
@@ -12995,6 +13260,7 @@ function inspectorColor(value,fallback='#000000'){
   return /^#[0-9a-f]{6}$/i.test(color)?color:fallback;
 }
 function inspectorLayerTypeLabel(layer){
+  if(layer?.slideList)return (lang==='sr'?'Lista':'Slideshow')+' · '+layer.slideList.items.length;
   if(!layer)return '—';
   if(layer.type==='capture')return t('sourceDevice');
   if(layer.type==='audio')return t('sourceAudioInput');
@@ -13088,6 +13354,7 @@ function syncTimerInspector(now=Date.now(),force=false){
   if(!wrap)return;
   const active=!!layer&&layer.type==='timer';
   wrap.classList.toggle('open',active);
+  if(!active||wrap.dataset.messageDraft!==layer.id)delete wrap.dataset.messageDraft;
   if(!active)return;
   const result=calc(now,S),program=timerInspectorAffectsProgram();
   $('inspTimerClock').textContent=result.text;
@@ -13097,8 +13364,10 @@ function syncTimerInspector(now=Date.now(),force=false){
   $('inspTimerStart').classList.toggle('running',S.running&&S.mode!=='clock');
   document.querySelectorAll('[data-timer-source-mode]').forEach(button=>button.classList.toggle('active',button.dataset.timerSourceMode===S.mode));
   if((force||document.activeElement!==$('inspTimerDuration'))&&!S.running)$('inspTimerDuration').value=fmtSecs(Math.max(0,Math.round(S.durationMs/1000)),false);
-  if(document.activeElement!==$('inspTimerMessage'))$('inspTimerMessage').value=String(S.message&&S.message.text||'');
-  $('inspTimerMessageFlash').checked=!!(S.message&&S.message.flash);
+  if(!wrap.dataset.messageDraft){
+    if(document.activeElement!==$('inspTimerMessage'))$('inspTimerMessage').value=String(S.message&&S.message.text||'');
+    $('inspTimerMessageFlash').checked=!!(S.message&&S.message.flash);
+  }
   $('inspTimerBg').value=inspectorColor(S.bgColor,'#000000');
   $('inspTimerFg').value=inspectorColor(S.fgColor,'#ffffff');
   $('inspTimerFont').value=String(S.font||'mono');
@@ -13114,6 +13383,8 @@ function syncTimerInspector(now=Date.now(),force=false){
 function renderInspector(){
   const box=$('inspector'); if(!box) return;
   const L=selectedLayer();
+  $('editSequence').hidden=!L?.slideList;
+  $('studioSequence').textContent=L?.slideList?(lang==='sr'?'Izmeni listu':'Edit list'):'+ Slideshow';
   box.classList.toggle('open', !!L);
   $('panelSources')?.classList.toggle('inspector-empty',!L);
   if(!L) return;
@@ -13175,9 +13446,9 @@ function renderInspector(){
     renderLiveCaptureSetup(L,status);
   }
   if(!isLive)renderLiveCaptureSetup(null,null);
-  const isVideo=L.type==='video'; $('inspVideoWrap').classList.toggle('open',isVideo);
+  const isVideo=L.type==='video'&&!L.slideList; $('inspVideoWrap').classList.toggle('open',isVideo);
   if(isVideo){
-    const live=findProgramLayer(L),hasProgram=!!live&&live.type==='video';
+    const live=findProgramLayer(L),hasProgram=!!live&&live.type==='video'&&!live.slideList;
     if(videoTransportLayerId!==String(L.id||'')){
       videoTransportLayerId=String(L.id||'');
       videoTransportTarget=hasProgram&&sameVideoSource(L,live)?'both':'preview';
@@ -13187,8 +13458,14 @@ function renderInspector(){
     if(!hasProgram&&videoTransportTarget!=='preview')videoTransportTarget='preview';
     $('inspVideoTargetProgram').disabled=!hasProgram;$('inspVideoTargetBoth').disabled=!hasProgram;
     ['preview','program','both'].forEach(value=>$('inspVideoTarget'+(value==='preview'?'Preview':value==='program'?'Program':'Both')).classList.toggle('active',videoTransportTarget===value));
-    if(document.activeElement!==$('inspVideoIn'))$('inspVideoIn').value=formatMediaSeconds(transport.inPoint);
-    if(document.activeElement!==$('inspVideoOut'))$('inspVideoOut').value=transport.outPoint>transport.inPoint?formatMediaSeconds(transport.outPoint):'';
+    if(document.activeElement!==$('inspVideoIn')){
+      $('inspVideoIn').setCustomValidity('');
+      $('inspVideoIn').value=formatMediaSeconds(transport.inPoint);
+    }
+    if(document.activeElement!==$('inspVideoOut')){
+      $('inspVideoOut').setCustomValidity('');
+      $('inspVideoOut').value=transport.outPoint>transport.inPoint?formatMediaSeconds(transport.outPoint):'';
+    }
     $('inspVideoEndBehavior').value=transport.endBehavior;$('inspVideoRestartOnTake').checked=transport.restartOnTake;
     $('inspVideoPreviewAudio').checked=mediaPreviewAudioEnabled(reference);
     $('inspVideoProgramAudio').checked=mediaProgramAudioEnabled(reference)&&activeProgramAudioRouteValue()!=='off';
@@ -13364,8 +13641,14 @@ $('inspVideoSeek').addEventListener('change',finishVideoSeek);
 $('inspVideoSeek').addEventListener('pointerup',event=>{if(videoSeekDragging)finishVideoSeek(event);});
 function applyVideoMarker(kind,value,input){
   const parsed=value===''&&kind==='out'?0:parseMediaSeconds(value);
-  const reference=videoActualState(videoReferenceRow()),current=reference&&reference.runtime||PTCOMP.normalizeMediaTransport(selectedLayer()||{});
-  const valid=Number.isFinite(parsed)&&parsed>=0&&(kind!=='out'||parsed===0||parsed>current.inPoint+.01)&&(kind!=='in'||!current.outPoint||parsed<current.outPoint-.01);
+  const rows=videoTargetRows();
+  // Both targets must accept the marker even before the monitor decoder is ready.
+  const valid=Number.isFinite(parsed)&&parsed>=0&&rows.length>0&&rows.every(row=>{
+    const actual=videoActualState(row),current=actual.runtime;
+    const duration=actual.duration||Number(row.layer.sourceDuration)||0;
+    if(kind==='out')return parsed===0||(parsed>current.inPoint+.01&&(!duration||parsed<=duration));
+    return (!current.outPoint||parsed<current.outPoint-.01)&&(!duration||parsed<duration-.01);
+  });
   input.setCustomValidity(valid?'':kind==='in'?t('mediaInvalidIn'):t('mediaInvalidOut'));
   if(!valid){input.reportValidity();return false;}
   mutateVideoTargets((layer,row)=>{
@@ -13374,6 +13657,7 @@ function applyVideoMarker(kind,value,input){
     const bounds=PTCOMP.mediaPlaybackBounds(layer,actual.duration);
     const position=Math.max(bounds.start,bounds.end>bounds.start?Math.min(actual.position,bounds.end-.001):actual.position);
     Object.assign(layer,PTCOMP.mediaTransportCommand({...layer,playbackState:actual.state,playbackPosition:position,playbackUpdatedAt:now},'seek',{now,duration:actual.duration,position}));
+    if(row.kind==='program')window.studioFollow?.transport(layer,'range');
   });
   return true;
 }
@@ -13382,8 +13666,10 @@ $('inspVideoOut').addEventListener('change',event=>applyVideoMarker('out',event.
 $('inspVideoSetIn').addEventListener('click',()=>{const actual=videoActualState(videoReferenceRow());if(actual){$('inspVideoIn').value=formatMediaSeconds(actual.position);applyVideoMarker('in',$('inspVideoIn').value,$('inspVideoIn'));}});
 $('inspVideoSetOut').addEventListener('click',()=>{const actual=videoActualState(videoReferenceRow());if(actual){$('inspVideoOut').value=formatMediaSeconds(actual.position);applyVideoMarker('out',$('inspVideoOut').value,$('inspVideoOut'));}});
 $('inspVideoClearRange').addEventListener('click',()=>mutateVideoTargets((layer,row)=>{
+  $('inspVideoIn').setCustomValidity('');$('inspVideoOut').setCustomValidity('');
   const actual=videoActualState(row),now=Date.now();layer.inPoint=0;layer.outPoint=0;
   Object.assign(layer,PTCOMP.mediaTransportCommand({...layer,playbackState:actual.state,playbackPosition:actual.position,playbackUpdatedAt:now},'seek',{now,duration:actual.duration,position:actual.position}));
+  if(row.kind==='program')window.studioFollow?.transport(layer,'range');
 }));
 $('inspVideoEndBehavior').addEventListener('change',event=>mutateVideoTargets(layer=>{layer.endBehavior=event.target.value;layer.loop=event.target.value==='loop';}));
 $('inspVideoRestartOnTake').addEventListener('change',event=>mutateVideoTargets(layer=>{layer.restartOnTake=event.target.checked;}));
@@ -13397,7 +13683,11 @@ $('inspVideoMuted').addEventListener('change',event=>mutateVideoTargets(layer=>{
 $('inspVideoVolume').addEventListener('input',event=>mutateVideoTargets(layer=>{layer.videoAudioConfigured=true;layer.volume=(+event.target.value)/100;},{audio:true,inspector:false}));
 $('inspVideoRate').addEventListener('change',event=>{
   const rate=+event.target.value||1,now=Date.now();
-  mutateVideoTargets((layer,row)=>{const actual=videoActualState(row,now);Object.assign(layer,{playbackState:actual.state,playbackPosition:actual.position,playbackUpdatedAt:now,playbackRate:rate});});
+  mutateVideoTargets((layer,row)=>{
+    const actual=videoActualState(row,now);
+    Object.assign(layer,{playbackState:actual.state,playbackPosition:actual.position,playbackUpdatedAt:now,playbackRate:rate});
+    if(row.kind==='program')window.studioFollow?.transport(layer,'rate');
+  });
 });
 $('inspPdfPage').addEventListener('change',e=>inspApply(L=>{if(L.type==='pdf')L.page=Math.max(1,+e.target.value||1);}));
 $('inspPdfPrevious').addEventListener('click',()=>inspApply(L=>{if(L.type==='pdf')L.page=Math.max(1,(Number(L.page)||1)-1);}));
@@ -13423,16 +13713,24 @@ $('inspLowerThirdTake')?.addEventListener('click',()=>{takeSelectedLayer();rende
 $('inspLowerThirdHide')?.addEventListener('click',()=>{hideSelectedLayer();renderInspector();});
 $('inspTimerStart')?.addEventListener('click',()=>startPause(timerInspectorAffectsProgram()));
 $('inspTimerReset')?.addEventListener('click',()=>reset(timerInspectorAffectsProgram()));
-$('inspTimerSet')?.addEventListener('click',()=>{const ms=parseTime($('inspTimerDuration').value);if(ms!==null&&ms>0)setDuration(ms,timerInspectorAffectsProgram());});
+$('inspTimerSet')?.addEventListener('click',()=>{const ms=readOperatorDuration($('inspTimerDuration'));if(ms!==null&&ms>0)setDuration(ms,timerInspectorAffectsProgram());});
 $('inspTimerDuration')?.addEventListener('keydown',event=>{if(event.key==='Enter')$('inspTimerSet').click();});
 document.querySelectorAll('[data-timer-source-mode]').forEach(button=>button.addEventListener('click',()=>setMode(button.dataset.timerSourceMode,timerInspectorAffectsProgram())));
 document.querySelectorAll('[data-timer-source-adjust]').forEach(button=>button.addEventListener('click',()=>adjust(Number(button.dataset.timerSourceAdjust)||0,timerInspectorAffectsProgram())));
+// Keep unsent edits intact as focus moves between the field, Flash and Send.
+for(const id of ['inspTimerMessage','inspTimerMessageFlash']){
+  $(id)?.addEventListener('input',()=>{$('inspTimerWrap').dataset.messageDraft=selectedLayerId;});
+}
 $('inspTimerMessageSend')?.addEventListener('click',()=>{
+  delete $('inspTimerWrap').dataset.messageDraft;
   S.message={text:$('inspTimerMessage').value.trim(),flash:$('inspTimerMessageFlash').checked};
   $('msgInput').value=S.message.text;if($('msgInputC'))$('msgInputC').value=S.message.text;send(true,{only:PROGRAM_MESSAGE_KEYS});syncTimerInspector();
 });
 $('inspTimerMessage')?.addEventListener('keydown',event=>{if(event.key==='Enter')$('inspTimerMessageSend').click();});
-$('inspTimerMessageClear')?.addEventListener('click',()=>{S.message={text:'',flash:false};$('msgInput').value='';if($('msgInputC'))$('msgInputC').value='';send(true,{only:PROGRAM_MESSAGE_KEYS});syncTimerInspector();});
+$('inspTimerMessageClear')?.addEventListener('click',()=>{
+  delete $('inspTimerWrap').dataset.messageDraft;
+  S.message={text:'',flash:false};$('inspTimerMessage').value='';$('msgInput').value='';if($('msgInputC'))$('msgInputC').value='';send(true,{only:PROGRAM_MESSAGE_KEYS});syncTimerInspector();
+});
 $('inspTimerBg')?.addEventListener('input',event=>updateTimerInspectorState(state=>{state.bgColor=event.target.value;}));
 $('inspTimerFg')?.addEventListener('input',event=>updateTimerInspectorState(state=>{state.fgColor=event.target.value;}));
 $('inspTimerFont')?.addEventListener('change',event=>updateTimerInspectorState(state=>{state.font=event.target.value;}));
@@ -13530,9 +13828,9 @@ $('inspLiveRestart').addEventListener('click',()=>{const L=selectedLayer();if(L&
   window.addEventListener('pointercancel',finish,true);
 })();
 document.addEventListener('keydown',e=>{
-  if(e.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+  if(operatorKeysBlocked(e))return;
   if(e.key==='Escape' && selectedLayerId){selectLayer(null);return;}
-  const layer=selectedLayer(); if(!layer||layer.locked)return;
+  if(!e.key.startsWith('Arrow')||!canNudgeLayer())return;
   const step=e.shiftKey?2:.5;
   const moves={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]};
   if(moves[e.key]){e.preventDefault();const [dx,dy]=moves[e.key];inspApply(L=>{L.x=Number(L.x||0)+dx;L.y=Number(L.y||0)+dy;});}
@@ -13553,5 +13851,9 @@ document.addEventListener('keydown',e=>{
 })();
 </script>
 <script src="src/recording/controller.js"></script>
+<script src="src/live-mode/sequence-controls.js"></script>
+<script src="src/live-mode/follow.js"></script>
+<script src="src/live-mode/follow-controls.js"></script>
+<script src="src/live-mode/demo.js"></script>
 </body>
 </html>

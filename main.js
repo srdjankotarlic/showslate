@@ -22,6 +22,12 @@ const { MediaLibrary, SUPPORTED_MEDIA_MIME } = require('./src/media-library/libr
 const { parseByteRange } = require('./src/media-library/range.js');
 
 const SMOKE = process.argv.includes('--smoke');
+const studioDemo = !SMOKE && process.argv.includes('--studio-demo');
+if (studioDemo) {
+  app.setPath('userData',fs.mkdtempSync(path.join(os.tmpdir(),'ShowSlate-LiveDemo-')));
+  if(!process.argv.includes('--local-only'))process.argv.push('--local-only');
+  app.commandLine.appendSwitch('mute-audio');
+}
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 const LT2_SOAK_ONLY = SMOKE && process.argv.includes('--lt2-soak-only');
 const OUTPUT_ROUTING_SMOKE_ONLY = SMOKE && process.argv.includes('--output-routing-only');
@@ -584,6 +590,7 @@ function lanIP() {
 }
 
 function startServer(port, attempt = 0) {
+  const loopback=typeof process!=='undefined'&&process.argv.includes('--local-only');
   const outputHtml = () => {
     try { return fs.readFileSync(path.join(__dirname, 'output.html'), 'utf8'); }
     catch (e) { return '<h1>ShowSlate</h1>'; }
@@ -610,7 +617,7 @@ function startServer(port, attempt = 0) {
       return;
     }
 
-    if (url === '/src/compositor/model.js' || url === '/src/compositor/media-transport.js' || url === '/src/live-input/consumer.js') {
+    if (url === '/src/compositor/model.js' || url === '/src/compositor/media-transport.js' || url === '/src/live-mode/sequence.js' || url === '/src/live-input/consumer.js') {
       const relative = url.slice(1);
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(fileHtml(relative));
@@ -745,7 +752,7 @@ function startServer(port, attempt = 0) {
     }
   });
 
-  server.listen(port, '0.0.0.0', () => {
+  server.listen(port, loopback?'127.0.0.1':'0.0.0.0', () => {
     serverPort = port;
     pushNetworkInfo();
   });
@@ -829,11 +836,11 @@ function startOSC(port, attempt = 0) {
       if (controlWin && !controlWin.isDestroyed()) controlWin.webContents.send('remote-cmd', normalized.command);
     } catch (e) {}
   });
-  oscSocket.bind(port, '0.0.0.0', () => { oscPort = port; pushNetworkInfo(); });
+  oscSocket.bind(port, process.argv.includes('--local-only')?'127.0.0.1':'0.0.0.0', () => { oscPort = port; pushNetworkInfo(); });
 }
 
 function networkInfo() {
-  return { ip: lanIP(), port: serverPort, running: !!serverPort, clients: sseClients.size, token: CMD_TOKEN, oscPort };
+  return { ip: process.argv.includes('--local-only')?'127.0.0.1':lanIP(), port: serverPort, running: !!serverPort, clients: sseClients.size, token: CMD_TOKEN, oscPort };
 }
 function pushNetworkInfo() {
   if (!controlWin || controlWin.isDestroyed()) return;
@@ -1002,10 +1009,12 @@ function pushOutputState() {
 function createControlWindow() {
   controlWin = new BrowserWindow({
     width: 1280, height: 800, minWidth: 900, minHeight: 600,
-    title: 'ShowSlate — Live Compositor', backgroundColor: '#0b0d11',
+    useContentSize: true, autoHideMenuBar: process.platform==='win32',
+    title: 'ShowSlate Studio', backgroundColor: '#0b0d11',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
   });
-  controlWin.loadFile('controller.html');
+  if(studioDemo)controlWin.maximize();
+  controlWin.loadFile('controller.html',studioDemo?{query:{studioDemo:'1'}}:{});
   watchLiveInputConsumer(controlWin);
   controlWin.webContents.on('render-process-gone', (event, details) => {
     if (!details || details.reason !== 'clean-exit') rendererCrashed = true;
@@ -1892,6 +1901,7 @@ ipcMain.handle('show-package-export', async (event, payload) => {
 });
 ipcMain.handle('show-package-import', async (event, payload) => {
   try {
+    if(studioDemo && event.sender===controlWin.webContents && payload?.testPath===':studio-demo:')return await showPackage.importShowPackage({packagePath:path.join(__dirname,'src','live-mode','demo.showslate-show'),mediaDirectory:mediaDir()});
     let packagePath = '';
     if (SMOKE && payload && payload.testPath) packagePath = path.resolve(String(payload.testPath));
     else {
@@ -2963,7 +2973,7 @@ app.whenReady().then(async () => {
     console.log('  WorkArea: ' + JSON.stringify(SMOKE_TARGET.workArea));
   }
 
-  if (!SMOKE) {
+  if (!SMOKE && !studioDemo && app.name!=='ShowSlate Studio') {
     try {
       const migration = migrateLegacyUserData({
         appDataDir: app.getPath('appData'),

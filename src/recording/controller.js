@@ -30,6 +30,18 @@
   let recordingAudioActive = false;
   const recordingAudioNodes = new Map();
   let settingsSaveTimer = 0;
+  let settingsRevision = 0;
+  let settingsError = false;
+  const formatHint = document.createElement?.('p');
+  if (formatHint) {
+    formatHint.id = 'recordingFormatHint';
+    formatHint.setAttribute('role', 'status');
+    formatHint.style.cssText = 'font-size:12px;line-height:1.4;color:var(--pro-warn,#ffd080);margin:6px 0';
+    formatHint.hidden = true;
+    settingsPanel.querySelector('.recording-settings-grid')?.after(formatHint);
+    byId('recordingFormat')?.setAttribute('aria-describedby', formatHint.id);
+    byId('langSel')?.addEventListener('change', updateFormatHint);
+  }
 
   const settingIds = [
     'recordingFilePrefix', 'recordingResolution', 'recordingWidth', 'recordingHeight',
@@ -117,6 +129,19 @@
     if (bitrate) bitrate.hidden = byId('recordingQuality')?.value !== 'custom';
     if (audioBitrate) audioBitrate.hidden = !byId('recordingIncludeAudio')?.checked;
     refreshFormatAvailability();
+    updateFormatHint();
+  }
+
+  function updateFormatHint() {
+    if (!formatHint) return;
+    const settings = readSettings();
+    const size = settings.resolution === 'program' ? programCanvas() : settings;
+    const hd = !['program','custom'].includes(settings.resolution) || size.width * size.height >= 1280 * 720;
+    const visible = settings.format === 'webm-vp8' && hd;
+    formatHint.hidden = !visible;
+    if (visible) formatHint.textContent = document.documentElement.lang === 'sr'
+      ? 'VP8 u HD rezoluciji može preskočiti kadrove pod opterećenjem. Probaj Auto (MP4 kada je dostupan).'
+      : 'VP8 may skip HD frames under load. Try Auto (MP4 when available).';
   }
 
   function readSettings() {
@@ -135,8 +160,12 @@
     };
   }
 
-  function applySettings(settings = {}) {
-    const setValue = (id, value) => { const control = byId(id); if (control && value !== undefined && value !== null) control.value = String(value); };
+  function applySettings(settings = {}, preserveFocus = false) {
+    const setValue = (id, value) => {
+      const control = byId(id);
+      if (preserveFocus && control === document.activeElement) return;
+      if (control && value !== undefined && value !== null) control.value = String(value);
+    };
     setValue('recordingDirectory', settings.directory || '');
     setValue('recordingFilePrefix', settings.filePrefix || 'ShowSlate Recording');
     setValue('recordingResolution', settings.resolution || 'program');
@@ -200,12 +229,25 @@
 
   function scheduleSettingsSave() {
     if (state.phase !== 'idle') return;
+    const revision = ++settingsRevision;
+    updateFormatHint();
     clearTimeout(settingsSaveTimer);
     settingsSaveTimer = window.setTimeout(async () => {
+      if (revision !== settingsRevision || state.phase !== 'idle') return;
       try {
         const result = await api.recordingSaveSettings(readSettings());
-        if (result?.ok && result.settings) applySettings(result.settings);
-      } catch (_) {}
+        if (revision !== settingsRevision || state.phase !== 'idle') return;
+        if (!result?.ok) throw new Error(result?.error || '');
+        if (result.settings) applySettings(result.settings, true);
+        if (settingsError) setStatus('idle', translated('recordingReady', 'Ready'));
+        settingsError = false;
+      } catch (error) {
+        if (revision !== settingsRevision || state.phase !== 'idle') return;
+        settingsError = true;
+        const message = document.documentElement?.lang === 'sr'
+          ? 'Podešavanja snimanja nisu sačuvana.' : 'Recording settings could not be saved.';
+        setStatus('error', [message,error?.message].filter(Boolean).join(' '));
+      }
     }, 180);
   }
 
@@ -374,6 +416,8 @@
 
   async function prepareProgramRecording() {
     state.phase = 'preparing';
+    ++settingsRevision;
+    settingsError = false;
     state.cancelRequested = false;
     clearTimeout(settingsSaveTimer);
     setUiRecording(false, true);
@@ -514,9 +558,10 @@
         state.phase = 'idle';
         setUiRecording(false, false);
         setStatus('complete', message);
+        const revision = settingsRevision;
         try {
           const refreshed = await api.recordingSettings();
-          if (refreshed?.ok && refreshed.settings) applySettings(refreshed.settings);
+          if (revision === settingsRevision && state.phase === 'idle' && refreshed?.ok && refreshed.settings) applySettings(refreshed.settings);
         } catch (_) {}
         return { ...result, ok: true };
       } catch (error) {
@@ -551,13 +596,21 @@
     else if (state.phase === 'idle') startProgramRecording();
   });
   byId('btnRecordingBrowse')?.addEventListener('click', async () => {
+    if (state.phase !== 'idle') return;
+    const revision = ++settingsRevision;
+    clearTimeout(settingsSaveTimer);
     try {
       const result = await api.recordingChooseDirectory();
+      if (revision !== settingsRevision || state.phase !== 'idle') return;
       if (result?.ok && result.settings) {
-        applySettings(result.settings);
+        // The picker returns a full snapshot that may predate local edits.
+        byId('recordingDirectory').value = result.settings.directory;
         setStatus('idle', translated('recordingReady', 'Ready'));
       }
-    } catch (error) { setStatus('error', String(error?.message || error)); }
+      scheduleSettingsSave();
+    } catch (error) {
+      if (revision === settingsRevision && state.phase === 'idle') setStatus('error', String(error?.message || error));
+    }
   });
   byId('btnRecordingOpenFolder')?.addEventListener('click', () => api.recordingOpenDirectory());
   byId('btnRecordingReveal')?.addEventListener('click', () => api.recordingRevealLast());
@@ -569,13 +622,16 @@
   });
 
   (async () => {
+    const revision = settingsRevision;
     refreshDependentFields();
     setUiRecording(false, false);
     try {
       let result = await api.recordingSettings();
+      if (revision !== settingsRevision || state.phase !== 'idle') return;
       if (result?.active) {
         await api.recordingAbort({ preserve: true });
         result = await api.recordingSettings();
+        if (revision !== settingsRevision || state.phase !== 'idle') return;
       }
       if (result?.ok) {
         applySettings(result.settings || {});
